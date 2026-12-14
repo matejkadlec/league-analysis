@@ -5,15 +5,15 @@
 # Every pinned tool below is named by a `FROM`, never by `COPY --from=<image>`.
 # Dependabot reads `FROM` lines only: this file's node pin has been bumped for
 # us, while the four it reached solely through a COPY never once were.
-FROM koalaman/shellcheck:v0.11.0 AS shellcheck
+FROM koalaman/shellcheck:v0.12.0 AS shellcheck
 FROM rhysd/actionlint:1.7.12 AS actionlint
 FROM zricethezav/gitleaks:v8.30.1 AS gitleaks
-FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.15 AS uv
 
 # Node comes from the base image, so .nvmrc is not consulted here. Keep the two
 # in step when bumping Node; tools/check-toolchain-pins.sh fails the gate when
 # they, or the production images, disagree.
-FROM node:26.13.1-bookworm
+FROM node:26.15.0-bookworm
 
 # The base image bundles npm 11, which frontend/package.json rejects through
 # devEngines. Install the pinned npm rather than relaxing that check.
