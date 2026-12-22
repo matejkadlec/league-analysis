@@ -388,7 +388,7 @@ async def start_scheduler() -> SchedulerLike:
 
         # Queue each overdue configuration once. These are scheduler-owned
         # one-shot jobs, so application readiness never waits on Riot work.
-        await _check_and_run_overdue_jobs()
+        await queue_overdue_jobs()
 
         _scheduler.resume()
 
@@ -597,7 +597,7 @@ async def _collect_overdue_jobs(
                 continue
 
             logger.info(
-                "Job is overdue, will run at startup",
+                "Job is overdue, needs a catch-up run",
                 job_name=job_config.name,
                 reason=reason,
             )
@@ -620,7 +620,7 @@ def _queue_overdue_jobs(
     if _scheduler is None:
         raise RuntimeError("Scheduler is not initialized")
 
-    logger.info("Queuing overdue jobs at startup", count=len(overdue_jobs))
+    logger.info("Queuing overdue jobs", count=len(overdue_jobs))
 
     for job_config, job_class in overdue_jobs:
         job_instance = job_class(job_config.id, triggered_by="system")
@@ -628,23 +628,27 @@ def _queue_overdue_jobs(
             job_instance.run,
             trigger="date",
             run_date=now,
-            id=f"startup_overdue_job_{job_config.id}",
-            name=f"{job_config.name} startup catch-up",
+            id=f"overdue_job_{job_config.id}",
+            name=f"{job_config.name} catch-up",
             replace_existing=True,
         )
 
-    logger.info("Queued overdue jobs at startup")
+    logger.info("Queued overdue jobs")
 
 
-async def _check_and_run_overdue_jobs() -> None:
-    """Check for overdue jobs and queue them once for immediate execution.
+async def queue_overdue_jobs() -> None:
+    """Queue one catch-up run for every active job that is overdue.
 
     Overdue means no covering run yet, or the last one longer ago than the
-    interval. The scheduler is still paused here, so one-shot entries dispatch
-    only once startup resumes it and readiness never waits on provider traffic.
+    interval. Startup and a saved Riot key call it; neither waits for a run,
+    and a fault is logged, never raised.
     """
+    if _scheduler is None:
+        logger.debug("Scheduler not initialized, skipping overdue check")
+        return
+
     try:
-        logger.info("Checking for overdue jobs at startup")
+        logger.info("Checking for overdue jobs")
         from sqlalchemy import select
 
         async with db_manager.get_session() as db:
@@ -664,15 +668,14 @@ async def _check_and_run_overdue_jobs() -> None:
         if overdue_jobs:
             _queue_overdue_jobs(overdue_jobs, now)
         else:
-            logger.info("No overdue jobs found at startup")
+            logger.info("No overdue jobs found")
 
     except Exception as e:
         logger.error(
-            "Failed to check and run overdue jobs",
+            "Failed to queue overdue jobs",
             error=str(e),
             error_type=type(e).__name__,
         )
-        # Don't raise - this is not critical for scheduler startup
 
 
 async def _load_and_schedule_jobs() -> None:

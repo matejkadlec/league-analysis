@@ -162,7 +162,9 @@ changes. Module responsibilities live in the code under this directory.
 - Stop APScheduler with `wait=False` during process shutdown, then cancel the
   running jobs with a bounded wait. Deployment must never drain or wait for
   long-running Riot executions; startup recovery owns whatever persisted state
-  an interrupted run could not close itself.
+  an interrupted run could not close itself. APScheduler's own cancel lands one
+  loop turn later, so `cancel_runtime_tasks` yields that turn before it cancels
+  anything itself: a second cancel aborts the terminal write.
 - Start APScheduler paused, discard its stale persisted triggers, and rebuild
   regular schedules from authoritative active job configurations before
   dispatch. Queue each never-run or overdue configuration exactly once as
@@ -172,6 +174,9 @@ changes. Module responsibilities live in the code under this directory.
   execution only: `REGULAR`, `SUCCESS`, and not `PLAYER_SYNC_TRIGGER`. A new
   kind of partial or targeted run must stay out of that query, or it silently
   suppresses the catch-up for every other tracked player.
+- `queue_overdue_jobs()` is the one catch-up path, shared by startup and a
+  saved Riot key. Its one-shot entries keep one id per configuration, so
+  repeated saves never stack runs, and its faults are logged, never raised.
 - Service/base orphan cleanup may mark a database execution `FAILED` when no
   matching in-memory runtime control exists during a live process.
 

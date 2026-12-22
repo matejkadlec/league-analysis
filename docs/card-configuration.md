@@ -81,7 +81,7 @@ interface TopChampionsSettingsV1 {
   minimumWinRate: number; // percent, 0 through 100; default 0
   minimumKda: number; // 0 through 50 in 0.1 increments; default 0
   includedRoles: Role[]; // unique canonical values; [] means all roles
-  displayLimit: 5; // v1 stored value, predates the ten-row page (LGA-155); fixed
+  displayLimit: 10; // rows per page; fixed, merged in on every read, never stored
 }
 
 interface RecentPerformanceSettingsV1 {
@@ -118,11 +118,12 @@ their different meanings before exposing them independently.
 
 The approved bounds prevent accidental unbounded queries and unusable inputs
 while retaining the current defaults. `displayLimit` is intentionally fixed
-and is not a user setting in LGA-23. The v1 stored value of 5 predates LGA-152,
-which made the card show ten rows per page; no client reads the stored value
-yet, and LGA-155 aligns it with ten. The
-complete eligible result remains available to a future pagination contract;
-LGA-46 owns pagination through that result and is not part of this ticket.
+and is not a user setting in LGA-23. It is the card's ten-row page (LGA-152).
+The server merges it in on every read and never stores it, so a change of the
+fixed value reaches every viewer without a data migration; no client reads it
+yet. The complete eligible result remains available to a future pagination
+contract; LGA-46 owns pagination through that result and is not part of this
+ticket.
 
 ## Calculation and filtering rules
 
@@ -146,9 +147,9 @@ LGA-46 owns pagination through that result and is not part of this ticket.
    secondary key. The backend already implements exactly this ordering for the
    unfiltered aggregate; the filtered calculation must keep it.
 5. Order the complete eligible result and show up to ten eligible rows per page
-   (LGA-152; the v1 `displayLimit` above predates it). The page capacity is
-   fixed and not configurable; the card never pads or fabricates rows when
-   fewer champions qualify. LGA-46 may paginate the remaining eligible champions
+   (the fixed `displayLimit` above). The page capacity is fixed and not
+   configurable; the card never pads or fabricates rows when fewer champions
+   qualify. LGA-46 may paginate the remaining eligible champions
    without changing this filtering or ordering contract. The client explains
    when data exists but no aggregate meets the selected filters.
 

@@ -367,7 +367,7 @@ async def test_overdue_startup_job_is_queued_without_awaiting_execution(
     monkeypatch.setattr(scheduler_module, "_scheduler", SchedulerDouble())
 
     before = datetime.now(UTC)
-    await scheduler_module._check_and_run_overdue_jobs()
+    await scheduler_module.queue_overdue_jobs()
     after = datetime.now(UTC)
 
     assert constructed == [(7, "system")]
@@ -383,8 +383,8 @@ async def test_overdue_startup_job_is_queued_without_awaiting_execution(
         "func": instances[0].run,
         "trigger": "date",
         "run_date": run_date,
-        "id": "startup_overdue_job_7",
-        "name": "Match Fetcher startup catch-up",
+        "id": "overdue_job_7",
+        "name": "Match Fetcher catch-up",
         "replace_existing": True,
     }
 

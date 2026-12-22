@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.riot_api.client import RiotAPIClient
 from app.core.riot_api.constants import Platform
 from app.core.riot_api.errors import AuthenticationError
+from app.features.jobs.base import JobStopSignal
 from app.features.jobs.implementations import player_updater as player_updater_module
 from app.features.jobs.implementations.player_updater import PlayerUpdaterJob
+from app.features.jobs.models import JobStatus
 from app.features.players import service as player_service_module
 from app.features.players.models import Player
 from app.features.players.service import PlayerService
@@ -248,6 +250,43 @@ async def test_player_updater_stops_the_whole_run_on_an_api_key_error(
     assert player_service.update_player_profile.await_count == 1
     assert job.has_api_key_error() is True
     assert job.execution_log["errors"][0]["operation"] == "player profile update"
+
+
+async def test_player_updater_starts_no_player_after_another_owner_closed_its_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Startup recovery of a newer process can close the row between players.
+
+    This is the updater's only ownership check: without it a superseded run
+    keeps calling Riot and writing profiles for every player it has left.
+    """
+    db = SimpleNamespace(
+        get=AsyncMock(side_effect=_load_row),
+        scalar=AsyncMock(side_effect=[JobStatus.RUNNING, JobStatus.CANCELLED]),
+        commit=AsyncMock(),
+    )
+    monkeypatch.setattr(
+        PlayerUpdaterJob,
+        "get_job_riot_api_client",
+        AsyncMock(return_value=_FakeRiotClient()),
+    )
+    monkeypatch.setattr(
+        PlayerUpdaterJob,
+        "_load_tracked_puuids",
+        AsyncMock(return_value=["sanitized-one", "sanitized-two"]),
+    )
+    job = PlayerUpdaterJob(job_config_id=7)
+    job.job_execution_id = 13
+    job.check_control_state = AsyncMock()
+    job._update_player_profile = AsyncMock()
+
+    with pytest.raises(JobStopSignal, match="ownership_lost"):
+        await job.execute(cast(AsyncSession, db))
+
+    visited = [
+        call.args[1].puuid for call in job._update_player_profile.await_args_list
+    ]
+    assert visited == ["sanitized-one"]
 
 
 async def test_player_updater_reraises_a_database_error_instead_of_recording_it(

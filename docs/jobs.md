@@ -53,9 +53,13 @@ new one cancelled the same run, two writers on one Riot key).
 - **Shutdown cancels every running job and is bounded.** The lifespan stops
   APScheduler with `wait=False`, cancels the runtime-owned tasks and the
   scheduler-dispatched runs, and waits at most five seconds for each to record
-  `CANCELLED`. Uvicorn runs with a graceful-shutdown timeout (10 s from
-  `run.sh`, 20 s in the production image), so an open request cannot postpone
-  that either. Whatever a run could not record in time, startup recovery closes.
+  `CANCELLED`. APScheduler cancels its own runs one event-loop turn after it is
+  told to stop, so `cancel_runtime_tasks` gives it that turn first and then
+  leaves every run already cancelled alone; a second cancel would interrupt the
+  write of the terminal row (LGA-160). Uvicorn runs with a graceful-shutdown
+  timeout (10 s from `run.sh`, 20 s in the production image), so an open request
+  cannot postpone that either. Whatever a run could not record in time, startup
+  recovery closes.
 - **A run writes only while it owns its row.** The completion, the
   unfinished-run fallback and the pause/resume status write all match the
   execution only while it is `RUNNING` or `PAUSED`; a write that matches
@@ -121,6 +125,14 @@ interval after the restart; counted from the restart, a backend restarted more
 often than a job's interval never reached that job's scheduled run. An overdue
 job gets its catch-up immediately and its schedule restarts one interval from
 then, so the two never dispatch together.
+
+Saving a Riot key repeats this check, because every run without a working key
+failed and left its job owed (LGA-158: after a start without a key, the jobs
+used to wait out their whole interval with the key already stored). Each
+overdue active job gets one catch-up run, without a restart; a job with a
+covering run inside its interval gets none. The regular schedules stay as they
+are, and a run that meets its own job already running is skipped. A refused key
+queues nothing, and neither does a process whose scheduler never started.
 
 During a live process (not startup), an execution that claims to be running
 but has no in-memory control is marked `FAILED` instead. A run that ends
@@ -217,4 +229,6 @@ The key is the single `core.riot_api_keys` row. Job history is diagnostic only a
 decides current credential health: a new credential generation immediately
 invalidates an old run's failure, and `429`s, upstream failures, and network
 errors never mark a credential invalid (generation contract:
-[`database.md`](database.md)). Resolve by updating the key in Settings.
+[`database.md`](database.md)). Resolve by updating the key in Settings; the
+save also queues the runs the jobs still owe
+([Startup Recovery](#startup-recovery--deliberately-asymmetric)).

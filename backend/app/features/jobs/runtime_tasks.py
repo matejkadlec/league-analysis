@@ -57,13 +57,16 @@ async def cancel_runtime_tasks(
     Covers the tasks started here and the scheduler-dispatched runs holding a
     runtime key, so no run is still writing when the process exits.
     """
+    # `AsyncIOScheduler.shutdown` only queues its work on the loop. One turn
+    # lets it cancel its own runs first, so the guard below sees them cancelled.
+    await asyncio.sleep(0)
     tasks = {task for task in _runtime_tasks | running_job_tasks() if not task.done()}
     if not tasks:
         return
 
     for task in tasks:
-        # A run the scheduler or an operator already cancelled is writing its
-        # terminal row; a second cancel would interrupt exactly that write.
+        # A run the scheduler or an operator already cancelled is closing its
+        # row; a second cancel would interrupt exactly that write.
         if not task.cancelling():
             task.cancel("Application shutdown")
     _, unfinished = await asyncio.wait(tasks, timeout=timeout_seconds)
