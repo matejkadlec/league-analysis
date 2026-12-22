@@ -340,7 +340,9 @@ keeps no samples: every terminal write clears the column. `requests_saved`
 counts only the calls of the worker that finished the run.
 
 Rows left active by a version without samples resume as before: their
-participants marked done are read again, mostly from the database.
+participants marked done are read again, mostly from the database. So is a
+sample from before LGA-140, recognized by the participant's first spine match
+among its match IDs, so one run never mixes both sampling rules.
 
 ### One worker per run
 

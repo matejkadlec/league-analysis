@@ -878,11 +878,50 @@ async def test_a_restored_player_left_off_the_new_spine_is_not_counted() -> None
         "degraded": False,
     }
 
-    restored = service._restore_participant_samples({"gone": gone}, {"still-here"})
+    restored = service._restore_participant_samples(
+        {"gone": gone}, {"still-here": "EUW1_3"}
+    )
 
     assert restored == set()
     assert service.matches_analyzed == 0
     assert "gone" not in service._winrate_cache
+
+
+async def test_a_sample_that_counts_its_own_spine_match_is_read_again() -> None:
+    """A run active across the LGA-140 deploy holds samples with the spine match
+    counted; restoring them would mix both rules in one result. A later spine
+    match in the sample is legitimate, so only the player's first one decides."""
+
+    def sample(*match_ids: str) -> ParticipantSampleJSON:
+        return {
+            "winrate": 0.5,
+            "sample_match_ids": list(match_ids),
+            "rank_value": 1240,
+            "rank_tier": "GOLD",
+            "rank_basis": "period_accurate",
+            "degraded": True,
+        }
+
+    service = _bare_service()
+    run = _analysis("in_progress")
+    run.participant_samples = {
+        "old-rule": sample("EUW1_5", "EUW1_1"),
+        "new-rule": sample("EUW1_4", "EUW1_1"),
+    }
+    lobbies = {
+        "EUW1_5": [("old-rule", 100), ("new-rule", 200)],
+        "EUW1_4": [("old-rule", 100), ("new-rule", 200)],
+    }
+    service._get_match_participants = AsyncMock(side_effect=lobbies.__getitem__)
+    service._get_analysis = AsyncMock(return_value=run)
+    service._update_progress = AsyncMock()
+
+    await service._initialize_progress_keys(_PUUID, run.created_at, list(lobbies))
+
+    assert set(service._winrate_cache) == {"new-rule"}
+    assert set(service._rank_values) == {"new-rule"}
+    assert service._degraded_players == {"new-rule"}
+    assert service.matches_analyzed == 2
 
 
 async def test_a_finished_participant_is_marked_done_with_its_sample_in_one_write(

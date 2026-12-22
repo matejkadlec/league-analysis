@@ -834,16 +834,18 @@ class MatchmakingAnalysisService(RateLimitRetryMixin):
         self, puuid: str, created_at: datetime, spine_match_ids: list[str]
     ) -> None:
         all_keys: list[str] = []
+        anchor_match_ids: dict[str, str] = {}
         for mid in spine_match_ids:
             participants = await self._get_match_participants(mid)
             for p_puuid, _ in participants:
                 all_keys.append(f"{p_puuid}:{mid}")
+                anchor_match_ids.setdefault(p_puuid, mid)
 
         existing_analysis = await self._get_analysis(puuid, created_at)
         existing_progress = existing_analysis.puuid_progress or {}
         restored = self._restore_participant_samples(
             existing_analysis.participant_samples or {},
-            {key.partition(":")[0] for key in all_keys},
+            anchor_match_ids,
         )
         initial_progress = {
             key: bool(existing_progress.get(key, False))
@@ -860,14 +862,21 @@ class MatchmakingAnalysisService(RateLimitRetryMixin):
     def _restore_participant_samples(
         self,
         samples: dict[str, ParticipantSampleJSON],
-        spine_puuids: set[str],
+        anchor_match_ids: dict[str, str],
     ) -> set[str]:
         """Load the samples an interrupted worker finished into this run's caches.
 
         Each restored participant is a cache hit for the rest of the run, so it
         costs no Riot call. Returns who was restored.
         """
-        restored = set(samples) & spine_puuids
+        # A sample that counts its own anchor, the player's first spine match,
+        # predates LGA-140: read again, so one run never mixes both rules.
+        restored = {
+            p_puuid
+            for p_puuid, sample in samples.items()
+            if p_puuid in anchor_match_ids
+            and anchor_match_ids[p_puuid] not in sample["sample_match_ids"]
+        }
         for p_puuid in restored:
             sample = samples[p_puuid]
             self._winrate_cache[p_puuid] = sample["winrate"]
