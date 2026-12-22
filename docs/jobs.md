@@ -53,9 +53,13 @@ new one cancelled the same run, two writers on one Riot key).
 - **Shutdown cancels every running job and is bounded.** The lifespan stops
   APScheduler with `wait=False`, cancels the runtime-owned tasks and the
   scheduler-dispatched runs, and waits at most five seconds for each to record
-  `CANCELLED`. Uvicorn runs with a graceful-shutdown timeout (10 s from
-  `run.sh`, 20 s in the production image), so an open request cannot postpone
-  that either. Whatever a run could not record in time, startup recovery closes.
+  `CANCELLED`. APScheduler cancels its own runs one event-loop turn after it is
+  told to stop, so `cancel_runtime_tasks` gives it that turn first and then
+  leaves every run already cancelled alone; a second cancel would interrupt the
+  write of the terminal row (LGA-160). Uvicorn runs with a graceful-shutdown
+  timeout (10 s from `run.sh`, 20 s in the production image), so an open request
+  cannot postpone that either. Whatever a run could not record in time, startup
+  recovery closes.
 - **A run writes only while it owns its row.** The completion, the
   unfinished-run fallback and the pause/resume status write all match the
   execution only while it is `RUNNING` or `PAUSED`; a write that matches

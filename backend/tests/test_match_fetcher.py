@@ -16,11 +16,11 @@ from app.core.riot_api.client import RiotAPIClient
 from app.core.riot_api.constants import PRODUCT_SUPPORTED_QUEUE_IDS, Region
 from app.core.riot_api.errors import AuthenticationError, RateLimitError
 from app.core.riot_api.models import LeagueEntryDTO, MatchTimelineDTO
-from app.features.jobs.base import BaseJob, RateLimitSignal
+from app.features.jobs.base import BaseJob, JobStopSignal, RateLimitSignal
 from app.features.jobs.implementations import match_fetcher as match_fetcher_module
 from app.features.jobs.implementations.match_fetcher import MatchFetcherJob
 from app.features.jobs.maintenance import RiotWriterMaintenanceActiveError
-from app.features.jobs.models import JobConfiguration
+from app.features.jobs.models import JobConfiguration, JobStatus
 from app.features.matches.service import MatchService
 from app.features.players.models import Player
 from app.features.players.service import PlayerService
@@ -291,6 +291,36 @@ async def test_match_fetcher_execute_propagates_rate_limit_to_base_job(
 
     with pytest.raises(RateLimitSignal):
         await job.execute(cast(AsyncSession, db))
+
+
+async def test_match_fetcher_starts_no_player_after_another_owner_closed_its_row() -> (
+    None
+):
+    """Startup recovery of a newer process can close the row between players.
+
+    Every player this run still visits is a second writer on the same Riot
+    key, so the check belongs in front of the player, not behind it.
+    """
+    job = MatchFetcherJob(job_config_id=7)
+    job.job_execution_id = 13
+    job.check_control_state = AsyncMock()
+    job._process_player = AsyncMock()
+    db = SimpleNamespace(
+        get=AsyncMock(side_effect=[_player("sanitized-one"), _player("sanitized-two")]),
+        scalar=AsyncMock(side_effect=[JobStatus.RUNNING, JobStatus.CANCELLED]),
+    )
+
+    with pytest.raises(JobStopSignal, match="ownership_lost"):
+        await job._process_tracked_players(
+            cast(AsyncSession, db),
+            ["sanitized-one", "sanitized-two"],
+            cast(PlayerService, object()),
+            cast(MatchService, object()),
+            cast(RiotAPIClient, object()),
+        )
+
+    visited = [call.args[1].puuid for call in job._process_player.await_args_list]
+    assert visited == ["sanitized-one"]
 
 
 async def test_match_fetcher_processes_the_player_league_refresh_path() -> None:
