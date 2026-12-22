@@ -12,6 +12,7 @@ Jira project `LGA` remains the source for task planning and execution state.
 | GitHub branch governance | [`github-governance.md`](github-governance.md) | `master` ruleset requirements and required checks |
 | Production deployment | [`deployment.md`](deployment.md) | Images, Compose stack, host tenant, deploy and backup commands, operating procedures |
 | Configurable card catalog (LGA-23 approved contract) | [`card-configuration.md`](card-configuration.md) | Owner-approved v1 catalog, paired typed settings contract, defaults, and migration rules for the first configurable analytical cards |
+| Extended match detail (LGA-29 proposal) | [`match-detail.md`](match-detail.md) | Proposed first-release data contract, data inventory, edge cases, loading strategy and wireframes for the expandable match detail; awaiting owner review |
 | Database schema revisions | [`../backend/alembic/versions/`](../backend/alembic/versions/) | Ordered executable PostgreSQL schema source of truth |
 | Database model and change workflow | [`database.md`](database.md) | Maintained explanation of the schema and safe updates |
 | Riot API integration | [`riot-api.md`](riot-api.md) | Routing, endpoints, credentials, rate limits, and integration boundaries |
