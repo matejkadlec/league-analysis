@@ -122,6 +122,16 @@ the mapping and rejects an unknown platform rather than defaulting to Europe.
 A wrong default would send a player's requests to another continent's host and
 return an empty history that looks like a legitimate answer.
 
+`Platform` lists Riot's live platform hosts only. ME1 (Middle East) routes to
+`europe`. Riot merged PH2 and TH2 into SG2 on 2025-01-08 and removed their
+hosts, so both are gone from the enum and the server picker; revision
+`20261123_0037` moved any stored player or match on them to `sg2`, where the
+PUUID and the match ID (which keeps its `PH2_`/`TH2_` prefix) still resolve
+(LGA-114). MATCH-V5 still sends `platformId` PH2 or TH2 for a game from before
+the merge (Matchmaking Analysis reads match lists without a start time), so
+`normalize_match_platform()` stores those on `sg2` too; every request input
+keeps refusing both ids.
+
 ACCOUNT-V1 has fewer regional clusters than MATCH-V5: `americas`, `asia` and
 `europe`, each returning the same account, while MATCH-V5 also has `sea` for
 OC1, SG2, TW2 and VN2. Riot answers an account request on `sea` with 403, which
@@ -318,6 +328,20 @@ with the result.
   Riot's maintained queue dataset. `PRODUCT_SUPPORTED_QUEUE_IDS` is the much
   narrower **product allowlist** that Match Fetcher actually uses. Cataloging a
   queue must never silently enable it.
+- **Allowlist decision (owner, 2026-11-16, LGA-120):** Ranked 5s (710) and
+  Arena (1700, 1710, 1740 Bravery Arena, 1750 Arena 3x6) are catalogued and
+  labelled but not synced; Arena has no 5v5 teams (`teamId` is strictly
+  100/200), so adding it is design work, not an id. ARAM: Mayhem (2400) stays
+  synced, and its variant 2450 joins the allowlist only once MATCH-V5 returns
+  Mayhem matches (LGA-121).
+- **Catalogue against Riot's list:** `backend/tests/test_queue_catalogue.py`
+  holds `QueueType` to a vendored copy of the official `queues.json`
+  (`backend/tests/fixtures/riot_queues_<date>.json`). Every queue that list
+  names and does not mark deprecated is catalogued or left out on purpose
+  (custom games, TFT, retired rotating modes). Riot's list lags its own API:
+  710, 1740, 1750 and 2450 are live but unlisted (2026-11-23). Refresh the
+  copy by downloading the file again; the test then names each new queue to
+  decide on.
 - The client validates match-list inputs **before I/O**: it rejects negative
   `start`, `count` outside 0–100, unsupported queue or type values, invalid
   epoch values, and reversed time ranges. Unknown stored queue IDs stay visible

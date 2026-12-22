@@ -13,6 +13,9 @@ class Region(str, Enum):
     SEA = "sea"
 
 
+# Live hosts only: PH2 and TH2 merged into SG2 on 2025-01-08 (LGA-114).
+# Extending this enum is a schema change: both `platform_supported` CHECKs
+# render from it.
 class Platform(str, Enum):
     """Riot API platforms for platform routing."""
 
@@ -23,12 +26,11 @@ class Platform(str, Enum):
     KR = "kr"
     LA1 = "la1"
     LA2 = "la2"
+    ME1 = "me1"
     NA1 = "na1"
     OC1 = "oc1"
-    PH2 = "ph2"
     RU = "ru"
     SG2 = "sg2"
-    TH2 = "th2"
     TR1 = "tr1"
     TW2 = "tw2"
     VN2 = "vn2"
@@ -91,6 +93,7 @@ class QueueType(int, Enum):
     BLOOD_HUNT_ASSASSIN = 600
     DARK_STAR_SINGULARITY = 610
     SUMMONERS_RIFT_CLASH = 700
+    RANKED_5S = 710
     ARAM_CLASH = 720
     COOP_VS_AI_INTERMEDIATE_TWISTED_TREELINE = 800
     COOP_VS_AI_INTRO_TWISTED_TREELINE = 810
@@ -118,6 +121,8 @@ class QueueType(int, Enum):
     ULTIMATE_SPELLBOOK = 1400
     ARENA = 1700
     ARENA_16_PLAYER = 1710
+    BRAVERY_ARENA = 1740
+    ARENA_3X6 = 1750
     SWARM_SOLO = 1810
     SWARM_DUO = 1820
     SWARM_TRIO = 1830
@@ -128,8 +133,11 @@ class QueueType(int, Enum):
     TUTORIAL_3 = 2020
     BRAWL = 2300
     ARAM_MAYHEM = 2400
+    ARAM_MAYHEM_CLASSIC_ISH = 2450
 
 
+# Owner decision 2026-11-16 (LGA-120): Ranked 5s (710) and Arena (1700, 1710,
+# 1740, 1750) stay catalogued only; 2450 joins only if Riot exposes Mayhem.
 PRODUCT_SUPPORTED_QUEUE_TYPES: tuple[QueueType, ...] = (
     QueueType.RANKED_SOLO_5X5,
     QueueType.RANKED_FLEX_5X5,
@@ -167,6 +175,26 @@ def normalize_platform(platform: Platform | str) -> str:
     return Platform(value.strip().lower()).value
 
 
+# A game played before the 2025-01-08 merge keeps MATCH-V5 `platformId` PH2 or
+# TH2. Its players and matches now live on SG2, where revision `20261123_0037`
+# moved the stored rows too (LGA-114).
+RETIRED_PLATFORM_SUCCESSORS: Final[dict[str, Platform]] = {
+    "ph2": Platform.SG2,
+    "th2": Platform.SG2,
+}
+
+
+def normalize_match_platform(platform_id: str) -> str:
+    """Return the stored platform for a MATCH-V5 `platformId`.
+
+    `normalize_platform`, except that a retired shard maps to the platform
+    that absorbed it instead of being refused.
+    """
+    value = platform_id.strip().lower()
+    successor = RETIRED_PLATFORM_SUCCESSORS.get(value)
+    return successor.value if successor is not None else normalize_platform(value)
+
+
 # Keyed by the enum so a platform added above cannot silently miss its
 # route: test_riot_api_boundaries.py walks every Platform member through
 # `get_region_by_platform`.
@@ -179,12 +207,11 @@ PLATFORM_REGIONS: Final[dict[Platform, Region]] = {
     Platform.JP1: Region.ASIA,
     Platform.EUN1: Region.EUROPE,
     Platform.EUW1: Region.EUROPE,
+    Platform.ME1: Region.EUROPE,
     Platform.RU: Region.EUROPE,
     Platform.TR1: Region.EUROPE,
     Platform.OC1: Region.SEA,
-    Platform.PH2: Region.SEA,
     Platform.SG2: Region.SEA,
-    Platform.TH2: Region.SEA,
     Platform.TW2: Region.SEA,
     Platform.VN2: Region.SEA,
 }

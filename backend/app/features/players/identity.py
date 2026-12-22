@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import Insert, insert
 
-from app.core.riot_api.constants import normalize_platform
+from app.core.riot_api.constants import normalize_match_platform
 from app.core.riot_api.models import ParticipantDTO
 from app.features.players.models import Player
 
@@ -47,7 +47,7 @@ def upsert_player_statement(
         "tag_line": first_present(
             participant.tag_line, default=platform_id.replace("1", "")
         ),
-        "platform": normalize_platform(platform_id),
+        "platform": normalize_match_platform(platform_id),
         "profile_icon_id": first_present(participant.profile_icon, default=29),
         "summoner_level": first_present(participant.summoner_level, default=0),
         "is_tracked_by_anyone": False,
