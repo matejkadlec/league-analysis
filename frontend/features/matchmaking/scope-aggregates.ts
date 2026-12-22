@@ -65,6 +65,8 @@ export interface RankAggregates {
   enemyTierCounts: Partial<Record<LobbyTier, number>>;
 }
 
+type StoredTierCounts = Partial<Record<LobbyTier, number>> | null | undefined;
+
 function sideRanks(
   puuids: Set<string>,
   playerRanks: Record<string, MatchmakingPlayerRank>,
@@ -85,12 +87,14 @@ function sideRanks(
 }
 
 /**
- * Non-analyzed allies recurring in >= 2 of the run's matches: the likely duo
- * partners. Mirrors the backend's `duo_partner_puuids` rule.
+ * The likely duo partners, as the backend's `duo_partner_puuids` finds them:
+ * allies met in max(2, 15 %) of the matches. Runs from before LGA-140 used 2;
+ * the stored ally tier counts leave partners out, so they tell which it was.
  */
 export function duoPartnerPuuids(
   perMatch: MatchmakingPerMatch[],
   analysisPuuid: string,
+  storedAllyTierCounts: StoredTierCounts,
 ): Set<string> {
   const appearances = new Map<string, number>();
   for (const m of perMatch) {
@@ -100,9 +104,20 @@ export function duoPartnerPuuids(
       }
     }
   }
-  return new Set(
-    [...appearances].filter(([, count]) => count >= 2).map(([puuid]) => puuid),
+  const metAtLeast = (threshold: number) =>
+    new Set(
+      [...appearances]
+        .filter(([, count]) => count >= Math.max(2, threshold))
+        .map(([puuid]) => puuid),
+    );
+  const scaled = metAtLeast(Math.ceil((perMatch.length * 15) / 100));
+  const matchmadeAllies = Object.values(storedAllyTierCounts ?? {}).reduce(
+    (sum, count) => sum + count,
+    0,
   );
+  return appearances.size - scaled.size === matchmadeAllies
+    ? scaled
+    : metAtLeast(2);
 }
 
 /**
@@ -115,6 +130,7 @@ export function rankAggregates(
   playerRanks: Record<string, MatchmakingPlayerRank> | null | undefined,
   scope: Exclude<MatchScope, "all">,
   analysisPuuid: string,
+  storedAllyTierCounts: StoredTierCounts,
 ): RankAggregates | null {
   if (!playerRanks) return null;
   const scoped = perMatch.filter((m) => m.duo === (scope === "duo"));
@@ -131,7 +147,11 @@ export function rankAggregates(
   allies.delete(analysisPuuid);
   // Partners come from the whole run, not the scoped slice: a partner's one
   // stray solo-flagged appearance must not sneak them into a solo average.
-  for (const partner of duoPartnerPuuids(perMatch, analysisPuuid)) {
+  for (const partner of duoPartnerPuuids(
+    perMatch,
+    analysisPuuid,
+    storedAllyTierCounts,
+  )) {
     allies.delete(partner);
   }
   const ally = sideRanks(allies, playerRanks);

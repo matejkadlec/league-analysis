@@ -216,7 +216,7 @@ describe("rankAggregates", () => {
     // "foe1" recurs across both duo matches but counts once. "me" (the
     // analyzed player) and "partner" (a recurring ally = likely duo) are
     // not matchmade and never tilt the ally side.
-    const duo = rankAggregates(DUO_MATCHES, RANKS, "duo", "me");
+    const duo = rankAggregates(DUO_MATCHES, RANKS, "duo", "me", null);
 
     expect(duo).toEqual({
       allyAvg: 1800,
@@ -241,14 +241,14 @@ describe("rankAggregates", () => {
       },
     ];
 
-    const duo = rankAggregates(twoRankedPerSide, RANKS, "duo", "me");
+    const duo = rankAggregates(twoRankedPerSide, RANKS, "duo", "me", null);
 
     expect(duo?.allyAvg).toBe(1650);
     expect(duo?.enemyAvg).toBe(1900);
   });
 
   it("buckets unranked players without dragging the average to null", () => {
-    const solo = rankAggregates(DUO_MATCHES, RANKS, "solo", "me");
+    const solo = rankAggregates(DUO_MATCHES, RANKS, "solo", "me", null);
 
     expect(solo?.enemyAvg).toBeNull();
     expect(solo?.enemyTierCounts).toEqual({ UNRANKED: 1 });
@@ -261,9 +261,9 @@ describe("rankAggregates", () => {
       { match_id: "m1", duo: true, team_avg: 0.5, enemy_avg: 0.5 },
     ];
 
-    expect(rankAggregates(preExtension, RANKS, "duo", "me")).toBeNull();
-    expect(rankAggregates(DUO_MATCHES, null, "duo", "me")).toBeNull();
-    expect(rankAggregates([], RANKS, "duo", "me")).toBeNull();
+    expect(rankAggregates(preExtension, RANKS, "duo", "me", null)).toBeNull();
+    expect(rankAggregates(DUO_MATCHES, null, "duo", "me", null)).toBeNull();
+    expect(rankAggregates([], RANKS, "duo", "me", null)).toBeNull();
   });
 });
 
@@ -390,7 +390,31 @@ describe("duoPartnerPuuids", () => {
       },
     ];
 
-    expect(duoPartnerPuuids(matches, "me")).toEqual(new Set(["partner"]));
-    expect(duoPartnerPuuids([], "me")).toEqual(new Set());
+    expect(duoPartnerPuuids(matches, "me", null)).toEqual(new Set(["partner"]));
+    expect(duoPartnerPuuids([], "me", null)).toEqual(new Set());
+  });
+
+  it("follows the rule the run was completed under, scaled or a fixed two", () => {
+    // 20 matches scale to a threshold of 3: "partner" is met five times,
+    // "repeat" twice, and every other match has an ally of its own.
+    const allies = (index: number) => {
+      if (index < 5) return "partner";
+      return index < 7 ? "repeat" : `stranger${index}`;
+    };
+    const matches = Array.from({ length: 20 }, (_, index) => ({
+      match_id: `m${index}`,
+      duo: index < 5,
+      team_avg: 0.5,
+      enemy_avg: 0.5,
+      ally_puuids: ["me", allies(index)],
+    }));
+
+    // 15 unique allies; the backend counted the ones it kept as matchmade.
+    expect(duoPartnerPuuids(matches, "me", { GOLD: 10, UNRANKED: 4 })).toEqual(
+      new Set(["partner"]),
+    );
+    expect(duoPartnerPuuids(matches, "me", { GOLD: 9, UNRANKED: 4 })).toEqual(
+      new Set(["partner", "repeat"]),
+    );
   });
 });
