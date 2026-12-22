@@ -8,6 +8,7 @@ import {
   UserCookieConsentResponseSchema,
   type UserCookieConsentUpdate,
 } from "@/lib/core/schemas";
+import { useSessionHint } from "@/lib/session/use-session-hint";
 import {
   COOKIE_CONSENT_OPEN_PREFERENCES_EVENT,
   COOKIE_CONSENT_VERSION,
@@ -26,13 +27,19 @@ type ConsentReconciliation =
   | { outcome: "keep" };
 
 /**
+ * `asking` is the prompt a signed-in account must answer. `preferences` is
+ * the dialog somebody opened from a Cookie settings link, closable as it is.
+ */
+type ConsentDialogStatus = "loading" | "hidden" | "asking" | "preferences";
+
+/**
  * Decide what the signed-in account's record means for the cookie already in
  * the browser. The jar is shared, so a second account inherits the first's
  * choice, which must not be recorded as `consent_source: "banner"`.
  */
 async function reconcileConsentForAccount(
   userId: number,
-  getChooser: () => { userId: number | null } | null,
+  getChooser: () => number | null,
   syncConsentForUser: (
     userId: number,
     value: CookieConsentState,
@@ -46,11 +53,13 @@ async function reconcileConsentForAccount(
   if (isCancelled()) {
     return { outcome: "keep" };
   }
-  // A failed read is not evidence of anything. Leaving the browser state
-  // alone beats both alternatives: re-asking someone who already decided,
-  // and silently keeping a choice that may not be theirs.
+  // A failed read is not evidence of anything, so a choice the browser holds
+  // stands. Without one there is nothing to keep, and the account is asked.
   if (!result.success) {
-    return { outcome: "keep" };
+    const held = readCookieConsentFromBrowser();
+    return held && isCurrentCookieConsent(held)
+      ? { outcome: "keep" }
+      : { outcome: "ask" };
   }
 
   const stored = result.data;
@@ -68,11 +77,8 @@ async function reconcileConsentForAccount(
   // Nothing on record for this account -- either it has never answered, or
   // the policy version moved and its answer no longer covers it.
   const browserConsent = readCookieConsentFromBrowser();
-  const chooser = getChooser();
-  const theyChoseItThemselves =
-    chooser !== null && (chooser.userId === null || chooser.userId === userId);
   if (
-    theyChoseItThemselves &&
+    getChooser() === userId &&
     browserConsent &&
     isCurrentCookieConsent(browserConsent)
   ) {
@@ -95,21 +101,26 @@ async function reconcileConsentForAccount(
  * so the banner's interaction policy can change without touching any of it.
  */
 export function useCookieConsent() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, isLoading: isAuthLoading, user } = useAuth();
+  const hasSessionHint = useSessionHint();
+  // The same "signed in" `AuthGate` draws protected content on: the hint
+  // outlives its session, and React state outlives a session torn down.
+  const signedInUserId =
+    isAuthenticated && !isAuthLoading && hasSessionHint
+      ? (user?.id ?? null)
+      : null;
   // Lifecycle only. `isSaving` stays its own flag because it is orthogonal:
   // the dialog can be closed and a PUT still in flight, and the footer link
   // can reopen it in that window -- which is what the guard below is for.
-  const [status, setStatus] = useState<"loading" | "hidden" | "open">(
-    "loading",
-  );
+  const [status, setStatus] = useState<ConsentDialogStatus>("loading");
   const [consent, setConsent] = useState<CookieConsentState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const lastSyncedKeyRef = useRef<string | null>(null);
-  // Who answered the banner in this page session: the account id at the time,
-  // or `null` for a visitor. This hook is never remounted across a sign-out,
-  // so a bare boolean would write A's level into B's audit trail.
-  const choiceOwnerRef = useRef<{ userId: number | null } | null>(null);
+  // The account that answered in this page session, `null` for a visitor. A
+  // public page keeps this hook mounted across a sign-out, so a bare boolean
+  // would write A's level into B's audit trail.
+  const choiceOwnerRef = useRef<number | null>(null);
 
   const syncConsentForUser = useCallback(
     async (userId: number, value: CookieConsentState): Promise<void> => {
@@ -142,7 +153,9 @@ export function useCookieConsent() {
       clearOptionalBrowserStorage();
       setConsent(null);
       notifyCookieConsentUpdated(null);
-      setStatus("open");
+      // Nobody is asked here: a visitor gets only necessary storage, and an
+      // account may have an answer on record. The reconcile below asks.
+      setStatus("hidden");
       return;
     }
 
@@ -154,9 +167,9 @@ export function useCookieConsent() {
 
   useEffect(() => {
     // Only "hidden" may open: during "loading" the cookie has not been read
-    // yet, so opening would show the banner to someone who already answered.
+    // yet, and "asking" must not become closable.
     const openPreferences = () =>
-      setStatus((current) => (current === "hidden" ? "open" : current));
+      setStatus((current) => (current === "hidden" ? "preferences" : current));
     window.addEventListener(
       COOKIE_CONSENT_OPEN_PREFERENCES_EVENT,
       openPreferences,
@@ -171,11 +184,11 @@ export function useCookieConsent() {
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) {
+    if (signedInUserId === null) {
       return;
     }
 
-    const userId = user.id;
+    const userId = signedInUserId;
     const cancellation = new AbortController();
     const isCancelled = () => cancellation.signal.aborted;
 
@@ -194,22 +207,25 @@ export function useCookieConsent() {
         reconciliation.outcome === "adopt" ? reconciliation.consent : null;
       setConsent(next);
       notifyCookieConsentUpdated(next);
-      setStatus(next ? "hidden" : "open");
+      setStatus(next ? "hidden" : "asking");
     };
 
     void applyReconciliation();
 
     return () => {
       cancellation.abort();
+      // The question was for this account. Whoever is here next is a visitor,
+      // who is not asked, or an account whose own record is read first.
+      setStatus((current) => (current === "asking" ? "hidden" : current));
     };
-  }, [isAuthenticated, syncConsentForUser, user?.id]);
+  }, [signedInUserId, syncConsentForUser]);
 
   const saveChoice = async (level: CookieConsentLevel) => {
     setIsSaving(true);
 
     try {
       const nextConsent = writeCookieConsent(level);
-      choiceOwnerRef.current = { userId: user?.id ?? null };
+      choiceOwnerRef.current = signedInUserId;
 
       if (level !== "all") {
         clearOptionalBrowserStorage();
@@ -219,11 +235,11 @@ export function useCookieConsent() {
       notifyCookieConsentUpdated(nextConsent);
       setStatus("hidden");
 
-      if (isAuthenticated && user?.id) {
+      if (signedInUserId !== null) {
         // Deliberately best-effort: the browser already holds the choice, and
         // `lastSyncedKeyRef` stays unset, so the next sign-in reconcile
         // retries the audit write.
-        await syncConsentForUser(user.id, nextConsent).catch(() => {});
+        await syncConsentForUser(signedInUserId, nextConsent).catch(() => {});
       }
     } finally {
       setIsSaving(false);
@@ -234,8 +250,8 @@ export function useCookieConsent() {
     status,
     consent,
     isSaving,
-    /** Nobody has answered yet, so the dialog may not be dismissed. */
-    isBlockingConsentDecision: consent === null,
+    /** A signed-in account has not answered, so it may not dismiss this. */
+    isBlockingConsentDecision: status === "asking",
     saveChoice,
     hideDialog: () => setStatus("hidden"),
   };
