@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.features.auth.dependencies import AdminUserDep, CurrentUserDep
 from app.features.auth.users.user_cookie_consent import UserCookieConsent
+from app.features.jobs.scheduler import queue_overdue_jobs
 
 from .dependencies import SettingsServiceDep
 from .schemas import (
@@ -60,26 +61,17 @@ async def update_riot_api_key(
     settings_service: SettingsServiceDep,
     current_user: AdminUserDep,
 ) -> SettingResponse:
-    """
-    Update the Riot API key.
+    """Update the Riot API key.
 
     The key is validated against the Riot API before being saved. A database-backed
     key takes effect immediately; an environment-backed one needs a restart.
+    Saving also queues one run for each active job that is overdue.
     """
     try:
         # No first-store branch: `update_setting` creates the key row when the
         # value has never been seen, so the extra SELECT decided nothing and
         # both arms called the same method.
         setting = await settings_service.update_setting("riot_api_key", update)
-
-        logger.info(
-            "riot_api_key_updated",
-            masked_value=setting.masked_value,
-            admin_user_id=current_user.id,
-        )
-
-        return setting
-
     except ValueError as e:
         logger.warning(
             "riot_api_key_validation_failed",
@@ -87,6 +79,16 @@ async def update_riot_api_key(
             admin_user_id=current_user.id,
         )
         raise HTTPException(status_code=400, detail=str(e)) from e
+
+    logger.info(
+        "riot_api_key_updated",
+        masked_value=setting.masked_value,
+        admin_user_id=current_user.id,
+    )
+    # Runs without a working key failed, so their jobs are still owed. The key
+    # is committed by now, and the queued runs read the new one.
+    await queue_overdue_jobs()
+    return setting
 
 
 @router.post("/riot_api_key/test")

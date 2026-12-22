@@ -174,6 +174,9 @@ changes. Module responsibilities live in the code under this directory.
   execution only: `REGULAR`, `SUCCESS`, and not `PLAYER_SYNC_TRIGGER`. A new
   kind of partial or targeted run must stay out of that query, or it silently
   suppresses the catch-up for every other tracked player.
+- `queue_overdue_jobs()` is the one catch-up path, shared by startup and a
+  saved Riot key. Its one-shot entries keep one id per configuration, so
+  repeated saves never stack runs, and its faults are logged, never raised.
 - Service/base orphan cleanup may mark a database execution `FAILED` when no
   matching in-memory runtime control exists during a live process.
 

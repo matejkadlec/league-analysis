@@ -799,7 +799,7 @@ async def test_scheduler_startup_runs_recovery(monkeypatch: pytest.MonkeyPatch) 
     )
     monkeypatch.setattr(
         scheduler_module,
-        "_check_and_run_overdue_jobs",
+        "queue_overdue_jobs",
         AsyncMock(side_effect=lambda: events.append("queue-overdue")),
     )
     monkeypatch.setattr(

@@ -126,6 +126,14 @@ often than a job's interval never reached that job's scheduled run. An overdue
 job gets its catch-up immediately and its schedule restarts one interval from
 then, so the two never dispatch together.
 
+Saving a Riot key repeats this check, because every run without a working key
+failed and left its job owed (LGA-158: after a start without a key, the jobs
+used to wait out their whole interval with the key already stored). Each
+overdue active job gets one catch-up run, without a restart; a job with a
+covering run inside its interval gets none. The regular schedules stay as they
+are, and a run that meets its own job already running is skipped. A refused key
+queues nothing, and neither does a process whose scheduler never started.
+
 During a live process (not startup), an execution that claims to be running
 but has no in-memory control is marked `FAILED` instead. A run that ends
 without recording completion is closed `FAILED` in the run's `finally` block;
@@ -221,4 +229,6 @@ The key is the single `core.riot_api_keys` row. Job history is diagnostic only a
 decides current credential health: a new credential generation immediately
 invalidates an old run's failure, and `429`s, upstream failures, and network
 errors never mark a credential invalid (generation contract:
-[`database.md`](database.md)). Resolve by updating the key in Settings.
+[`database.md`](database.md)). Resolve by updating the key in Settings; the
+save also queues the runs the jobs still owe
+([Startup Recovery](#startup-recovery--deliberately-asymmetric)).
