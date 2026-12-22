@@ -242,7 +242,7 @@ _CARD_SETTINGS_WRITE_MODELS: dict[CardId, type[_CardSettingsWriteBase]] = {
 }
 
 _CARD_FIXED_SETTINGS_V1: dict[CardId, dict[str, int]] = {
-    CardId.TOP_CHAMPIONS: {"queue_id": RANKED_SOLO_QUEUE_ID, "display_limit": 5},
+    CardId.TOP_CHAMPIONS: {"queue_id": RANKED_SOLO_QUEUE_ID, "display_limit": 10},
     CardId.RECENT_PERFORMANCE: {"queue_id": RANKED_SOLO_QUEUE_ID},
     CardId.SMURF_BOOST_DETECTION: {"queue_id": RANKED_SOLO_QUEUE_ID},
 }

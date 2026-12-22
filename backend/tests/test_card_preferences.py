@@ -143,7 +143,7 @@ def test_card_preference_defaults_and_legacy_normalization_are_safe() -> None:
     assert warnings == ()
     assert defaults == {
         "queue_id": 420,
-        "display_limit": 5,
+        "display_limit": 10,
         "minimum_games": 1,
         "minimum_win_rate": 0.0,
         "minimum_kda": 0.0,
@@ -169,6 +169,21 @@ def test_card_preference_defaults_and_legacy_normalization_are_safe() -> None:
     )
     assert coerced_normalized["minimum_games"] == 25
     assert coerced_warnings == ()
+
+
+def test_a_stored_row_cannot_pin_the_fixed_page_size() -> None:
+    """The page size belongs to the server, so changing it needs no migration.
+
+    A row that carried its own limit would keep that viewer on the old page
+    while every other viewer got the new one.
+    """
+    effective, warnings = normalize_stored_card_preference(
+        CardId.TOP_CHAMPIONS, {"minimum_games": 25, "display_limit": 5}
+    )
+
+    assert effective["display_limit"] == 10
+    assert effective["minimum_games"] == 25
+    assert warnings == ("display_limit",)
 
 
 @pytest.mark.parametrize(

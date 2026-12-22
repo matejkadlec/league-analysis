@@ -22,7 +22,7 @@ const LIVE_CATALOG = [
     version: 1,
     settings: {
       queueId: 420,
-      displayLimit: 5,
+      displayLimit: 10,
       minimumGames: 1,
       minimumWinRate: 0.0,
       minimumKda: 0.0,

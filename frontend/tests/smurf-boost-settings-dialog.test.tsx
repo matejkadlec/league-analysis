@@ -80,7 +80,7 @@ function preferences(
     {
       cardId: "profile.top-champions",
       version: 1,
-      settings: { queueId: 420, displayLimit: 5, includedRoles: [] },
+      settings: { queueId: 420, displayLimit: 10, includedRoles: [] },
       isDefault: true,
       requiresRecovery: false,
       updatedAt: null,
