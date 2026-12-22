@@ -89,8 +89,15 @@ weakens a test or check.
   status comment, a reaction) is not a review and holds nothing; a bot's review
   thread is handled in step 5 of "Loop". Never write `@codex` or mention another
   bot on the pull request.
-- Visual reviews: visible work is reviewed by Matěj before its pull request
-  opens; his `qa1` publishes it
+- Visual reviews follow the _Visual review switch_ of
+  [`docs/ai-development-flow.md`](../../../docs/ai-development-flow.md#visual-review-switch);
+  read it from `origin/master` with the command there before every step it
+  decides. **`SUSPENDED`:** no visual review holds a merge and there is no
+  reconfirmation, for any pull request, one published by `qa1` included. When a
+  fix of this run changes something visible, check it yourself with Playwright
+  and screenshots, and record it under "Jira tickets" ("Deferred visual
+  review"). Never write that a review passed. **`ON`:** visible work is reviewed
+  by Matěj before its pull request opens; his `qa1` publishes it
   ([`docs/ai-development-flow.md`](../../../docs/ai-development-flow.md),
   "Visual review handoff"). After that, only a reconfirmation holds the merge
   (check 6 of "Merge"): its tickets wait in PENDING USER QA for his `qa1` or
@@ -545,9 +552,9 @@ reading.
   - `blocked`: the ruleset still refuses (an open thread, a missing or failing
     check, a changes-requested review, or a required approval).
   - `unknown`: GitHub is still computing it. Read it again a minute later.
-- **Visual-review state.** The status of the pull request's tickets in Jira (see
-  "Jira tickets"): a ticket in PENDING USER QA means a reconfirmation waits for
-  Matěj's `qa1` or `qa2`.
+- **Visual-review state.** The switch, and the status of the pull request's
+  tickets in Jira (see "Jira tickets"): while the switch is `ON`, a ticket in
+  PENDING USER QA means a reconfirmation waits for Matěj's `qa1` or `qa2`.
 - **Deploy state.** The latest Deploy run on `master` whose job started. List
   the completed runs newest first
   (`gh api "repos/matejkadlec/league-analysis/actions/workflows/deploy.yml/runs?branch=master&status=completed&per_page=30" --jq '.workflow_runs[] | {id, head_sha, conclusion}'`)
@@ -744,9 +751,18 @@ step expects. Skip it and say so in the report.
   conflict resolution): one `🤖 Claude QA` comment per ticket with the commits
   and what they changed, the new head, the review state and the checks that
   passed.
-- **Reconfirmation:** when check 6 finds commits after the reviewed head that
-  change what Matěj sees, move the tickets in PENDING CR back to PENDING USER QA
-  (two moves: to IN PROGRESS, then to PENDING USER QA) with a
+- **Deferred visual review** (switch `SUSPENDED`): after a push of this run that
+  changes something Matěj would see, add a `🖥️ Visual QA deferred` comment to
+  each affected ticket (What to test limited to the change, the new head, what
+  you checked at which viewports), make sure it carries the label
+  `user-qa-later` (send its other labels back too), and name it in the
+  description's `Visual review deferred` line. A ticket that waits in PENDING
+  USER QA for a reconfirmation asked for before the suspension gets the same
+  comment and label and returns to PENDING CR, unless his `qa1` already passed
+  that head.
+- **Reconfirmation** (switch `ON`): when check 6 finds commits after the
+  reviewed head that change what Matěj sees, move the tickets in PENDING CR back
+  to PENDING USER QA (two moves: to IN PROGRESS, then to PENDING USER QA) with a
   `🖥️ Visual review handoff` limited to that change (the new head, "What to
   test", the launch commands for this branch), and report in the manual-test
   shape, asking for the answer (`qa1` or `qa2`) in this session, which keeps
@@ -754,19 +770,25 @@ step expects. Skip it and say so in the report.
   latest `🖥️ Visual review handoff`'s): when
   `git merge-base --is-ancestor <that head> origin/<branch>` fails, the branch
   was rewritten since (a force-push; reviewed branches otherwise take `master`
-  by merging), his clone has diverged, and `git pull --ff-only` refuses, so the block uses
-  `git reset --keep origin/<branch>` and `git rev-parse --short HEAD` instead and
-  the handoff names the head it prints (`docs/ai-development-flow.md`, "Launch
-  commands", "A rewritten branch").
-- **Visual review passed again:** Matěj's `qa1` in this session records it and
-  moves the tickets to PENDING CR (the [`qa1`](../qa1/SKILL.md) skill); the run
-  then continues to the merge.
-- **Visual review failed:** his `qa2` with what is wrong, in this session,
-  follows the [`qa2`](../qa2/SKILL.md) skill on this branch: the tickets go to IN
-  PROGRESS, the fix is pushed once to the pull request, and they return to
-  PENDING USER QA with a new `🖥️ Visual review handoff`. This run reads no
-  top-level pull request comments for review answers, so the reconfirmation
-  handoff asks for `qa1` or `qa2` in the session, not a comment.
+  by merging), his clone has diverged, and `git pull --ff-only` refuses, so the
+  block uses `git reset --keep origin/<branch>` and `git rev-parse --short HEAD`
+  instead and the handoff names the head it prints
+  (`docs/ai-development-flow.md`, "Launch commands", "A rewritten branch").
+- **Visual review passed again** (a reconfirmation still waiting): Matěj's `qa1`
+  in this session records it and moves the tickets to PENDING CR (the
+  [`qa1`](../qa1/SKILL.md) skill); the run then continues to the merge.
+- **Changes to a deferred review** (switch `SUSPENDED`, or a ticket labelled
+  `user-qa-later`): his `qa2` with what is wrong while this pull request is open
+  is fixed on this branch and pushed once. The tickets stay in PENDING CR and
+  keep the label, each affected one gets a new `🖥️ Visual QA deferred` comment,
+  and nothing waits for his answer.
+- **Visual review failed** (switch `ON`, a reconfirmation): his `qa2` with what
+  is wrong, in this session, follows the [`qa2`](../qa2/SKILL.md) skill on this
+  branch: the tickets go to IN PROGRESS, the fix is pushed once to the pull
+  request, and they return to PENDING USER QA with a new
+  `🖥️ Visual review handoff`. This run reads no top-level pull request comments
+  for review answers, so the reconfirmation handoff asks for `qa1` or `qa2` in
+  the session, not a comment.
 - **After the merge:** move every ticket to DONE (from PENDING CR) with one
   comment: the pull request, the merge commit, the review and the checks it
   passed; a later comment adds the deploy result ("After the merge"). When the
@@ -790,25 +812,32 @@ Check all of these on one fresh reading, in order:
 4. A fresh listing shows every review thread resolved. An open thread sends the
    run back to step 5 of "Loop".
 5. No human review requests changes.
-6. No ticket of the pull request is in PENDING USER QA (a reconfirmation waiting
-   for Matěj), and nothing else the user asked to hold for their own judgment is
-   pending. A ticket left in PENDING USER QA although the description's
-   `Visual review passed` line already names the head its latest
-   `🖥️ Visual review handoff` asked Matěj to recheck means his `qa1` passed it
-   and only the Jira move failed: retry the move under "Jira tickets" and do not
-   hold the merge for it. When Matěj reviewed the pull request's changes, find
-   the **reviewed head**, the later of: the published head the latest
-   `🖥️ Visual review passed` comment on its tickets names (from `qa1`); the
-   published head in the description's
-   `Visual review passed: reviewed <sha>, published <sha>` line. When the commits
-   this pull request added after the reviewed head (not changes that came in with
-   `master`) change something he sees, as the flow's "QA classification" defines
-   it, the current head was never reviewed: move the tickets back under "Jira
-   tickets" ("Reconfirmation") and go to "User needed": ask Matěj to recheck the
-   head with the launch commands for its branch and answer `qa1` or `qa2` with
-   what is wrong. Commits that change nothing he sees (docs, tests, a refactor
-   its tests cover, a merge of `master` whose conflict resolutions touch nothing
-   visible) need no new review.
+6. While the visual review is `SUSPENDED`, only this holds: nothing Matěj asked
+   to hold for his own decision is pending, and every ticket whose visible
+   change he has not seen has its `🖥️ Visual QA deferred` comment and the
+   `user-qa-later` label (add what is missing, then merge; a failed Jira write
+   goes into the report, with the What to test, and holds nothing). The rest of
+   this check applies while it is `ON`; a pull request published with a
+   `Visual review deferred` line has no reviewed head and needs no
+   reconfirmation then either. No ticket of the pull request is in PENDING USER
+   QA (a reconfirmation waiting for Matěj), and nothing else the user asked to
+   hold for their own judgment is pending. A ticket left in PENDING USER QA
+   although the description's `Visual review passed` line already names the head
+   its latest `🖥️ Visual review handoff` asked Matěj to recheck means his `qa1`
+   passed it and only the Jira move failed: retry the move under "Jira tickets"
+   and do not hold the merge for it. When Matěj reviewed the pull request's
+   changes, find the **reviewed head**, the later of: the published head the
+   latest `🖥️ Visual review passed` comment on its tickets names (from `qa1`);
+   the published head in the description's
+   `Visual review passed: reviewed <sha>, published <sha>` line. When the
+   commits this pull request added after the reviewed head (not changes that
+   came in with `master`) change something he sees, as the flow's "QA
+   classification" defines it, the current head was never reviewed: move the
+   tickets back under "Jira tickets" ("Reconfirmation") and go to "User needed":
+   ask Matěj to recheck the head with the launch commands for its branch and
+   answer `qa1` or `qa2` with what is wrong. Commits that change nothing he sees
+   (docs, tests, a refactor its tests cover, a merge of `master` whose conflict
+   resolutions touch nothing visible) need no new review.
 7. No lockfile or migration head is stale: after `git fetch origin master`, no
    lockfile this pull request changes is among those `master` changed since the
    head's merge base
@@ -915,11 +944,11 @@ gh api -X PUT repos/matejkadlec/league-analysis/pulls/<n>/merge -f merge_method=
   says, and stop; a later run continues only on Matěj's word.
 - **User needed:** a secret, a provider console, a repository setting, the
   runners, a product decision, a production hold, a deploy hold, a Capped,
-  Disagreement or Blocked review pass, an open thread that needs the user, or a
-  reconfirmation (tickets in PENDING USER QA) blocks the next step. Use the
-  `**Your assistance is needed:**` form. Keep watching with one check-in about an
-  hour apart, and continue as soon as the user answers or the blocking signal
-  changes.
+  Disagreement or Blocked review pass, an open thread that needs the user, or,
+  while the visual review is `ON`, a reconfirmation (tickets in PENDING USER QA)
+  blocks the next step. Use the `**Your assistance is needed:**` form. Keep
+  watching with one check-in about an hour apart, and continue as soon as the
+  user answers or the blocking signal changes.
 - **The user says stop:** cancel the waiting and the subscription, and report
   where the pull request stands.
 - **The session must end first:** report where the pull request stands, and give
@@ -948,7 +977,8 @@ the most important first; what only needs recording goes into the tickets'
   resolutions;
 - the exact checks that passed locally, the CI state, the merge commit, CI on
   `master` and the Deploy run with its outcome;
-- the Jira tickets and the status each one ended in;
+- the Jira tickets and the status each one ended in, and those left with
+  `user-qa-later`;
 - "Follow-ups not ticketed": every follow-up that could not become a ticket
   because Jira was unreachable, with its file, scenario and smallest fix (Jira
   cannot hold them, so the response does);
