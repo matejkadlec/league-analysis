@@ -1,6 +1,6 @@
 ---
 name: qa2
-description: Record Matěj's failed visual review of a batch in PENDING USER QA and revise the same branch for another review, without opening a pull request. Only Visual batches use it. Use when the user says "qa2" or reports problems from a visual review.
+description: Record Matěj's failed visual review of a batch in PENDING USER QA and revise the same branch for another review, without opening a pull request. For tickets labelled user-qa-later (a deferred review of merged work), delivers his changes as a new linked ticket instead. Only Visual batches use it. Use when the user says "qa2" or reports problems from a visual review.
 ---
 
 # qa2: changes required, revise
@@ -9,6 +9,19 @@ Follow `CLAUDE.md` (which imports `AGENTS.md`) and read
 [`docs/ai-development-flow.md`](../../../docs/ai-development-flow.md) completely
 before revising; this skill may not weaken either. _qa2: changes required_ there
 holds the rules.
+
+**Which review he answers.** A batch in PENDING USER QA takes the steps below.
+For a ticket labelled `user-qa-later`, follow _Visual review switch_, "Answering
+a deferred review", instead: once its pull request has merged, his words become
+a new ticket linked with `Relates`, delivered as a `flow2` item, and the old
+ticket gets a comment naming it and loses the label; while the pull request is
+still open, the `finalize-pr` run that owns it makes the fix. A bare `qa2` with
+no batch waiting and deferred tickets on the list gets a question: which keys.
+
+While the _Visual review switch_ is `SUSPENDED`, steps 6 and 7 do not hand the
+revision back: after step 5, publish it (_Publication_) with the review of the
+revision deferred (_Visual review switch_, rules 2 and 3), and run
+[`finalize-pr`](../finalize-pr/SKILL.md).
 
 1. **Find the batch** as `qa1` does: the one this session handed off, the keys,
    branch or pull request Matěj names, or the only batch waiting for a visual

@@ -17,12 +17,106 @@ and `flow2` take an optional [run location](#run-location), `cloud` (the
 default) or `local`. They are entry points into this document, not a second
 source of truth: every rule here also applies to direct work on a ticket. After
 publication [`finalize-pr`](../.claude/skills/finalize-pr/SKILL.md) takes over:
-the independent review, the merge, and the production deploy that every merge
-to `master` starts ([Production Deployment](deployment.md)).
+the independent review, the merge, and the production deploy that every merge to
+`master` starts ([Production Deployment](deployment.md)). Whether a visible
+change waits for Matěj's review at all is one line, the
+[visual review switch](#visual-review-switch).
 
 Jira project `LGA` is the queue and the only source of task status
 ([documentation index](README.md)). Epics group the work; there is no roadmap
 file and no milestone order.
+
+## Visual review switch
+
+```text
+Visual review: SUSPENDED
+```
+
+That line is the only switch for Matěj's visual review: `ON` or `SUSPENDED`.
+Matěj suspended the review on 2026-12-22 until he says otherwise, for every LGA
+ticket, the ones already open included. No other file states the current value;
+they say what each value means. Read it from `origin/master`, not from the
+checkout, before every step it decides (selecting and claiming a batch, a
+handoff or publication, a merge):
+
+```bash
+git fetch origin && git show origin/master:docs/ai-development-flow.md | grep -m1 '^Visual review: '
+```
+
+**`ON`:** a Visual batch waits for Matěj before its pull request opens. The
+[Visual review handoff](#visual-review-handoff),
+[`qa1`](#qa1-visual-review-passed), [`qa2`](#qa2-changes-required), the
+[Reconfirmation](#reconfirmation) and the visual-review slots
+([Concurrency](#concurrency-and-run-boundaries)) apply as written.
+
+**`SUSPENDED`:** no batch waits for Matěj's eyes, and the rules below replace
+those sections:
+
+1. **Publish like an AI-only batch.** A batch with visible changes takes the
+   AI-only path of [Publication](#publication) as soon as its gate and the
+   agent's own check pass: one ready pull request, IN PROGRESS to PENDING CR,
+   then `finalize-pr` to the merge and the deploy. It never enters PENDING USER
+   QA, never stops for `qa1`, and no visual-review slot is counted or needed.
+2. **The agent checks the visible changes itself**, before publication and again
+   after every later fix that changes something visible: Playwright on its own
+   instance or the end-to-end harness, with a screenshot of each changed state
+   at the viewports [Reaching the state](#reaching-the-state) documents (Match
+   History at 1920×1080, the phone layouts at 390 px, every width the change is
+   about). It looks at the screenshots, and fixes what is wrong before going on.
+   Screenshots stay out of the repository.
+3. **Record the review for later.** [Classify](#qa-classification) as always. On
+   each ticket with a visible change, at publication, add a
+   `🖥️ Visual QA deferred` comment and the label `user-qa-later` (labels are
+   replaced as a set, so send the existing ones too). The comment holds
+   [What to test](#what-to-test), the pull request and its head, what the agent
+   checked itself (states, viewports, results), and where to look after the
+   merge: production, or `master` in his clone. A later visible fix adds a new
+   comment limited to it. The pull request's description says
+   `Visual review deferred: LGA-<n>, LGA-<m>`, naming those tickets.
+4. **Never record the review as passed.** No `🖥️ Visual review passed` comment
+   and no `Visual review passed` line: only Matěj's own `qa1` writes them. The
+   agent's check is evidence, never his review.
+5. **No reconfirmation.** A later visible fix, on a pull request he passed
+   earlier too, gets rules 2 and 3 and holds nothing.
+6. **Everything else still holds:** the independent review (a fresh
+   `pr-reviewer` per round, up to five rounds per pass), green checks, the
+   [production holds](#publication), a deploy hold, and everything that
+   [waits on Matěj](#tickets-waiting-on-matěj). A behavior he must decide on is
+   a decision, not a visual review: ask before publishing it.
+7. **Batches already waiting** in PENDING USER QA are published too: by the
+   session that suspended the review, once the switch is on `master` and on top
+   of its own batch, or by the next `flow1` run, which takes the oldest one as
+   its batch before selecting new work. Take over a batch without a pull request
+   by moving its tickets to IN PROGRESS (Jira refuses that move to a second
+   session, so a ticket no longer in PENDING USER QA is a peer's) with a
+   `🔒 Claim heartbeat` comment that says so. Then bring `master` in by merging,
+   run the gate, and follow rules 1 to 3 on the same branch. A batch with an
+   open decision question on its tickets stays where it is until Matěj answers,
+   and a local-only one waits for a local session. A batch whose pull request
+   waited for a reconfirmation returns to PENDING CR, and the `finalize-pr` run
+   that owns it goes on.
+
+**Turning it.** Only Matěj's explicit word changes the value. The session he
+tells changes that one line in a pull request of its own (`./test.sh -r`, then
+`finalize-pr`); nothing else needs an edit. In that session his word counts at
+once, everywhere else from the merge. Back at `ON`, a batch without a pull
+request takes the visual-review handoff again, and a pull request already
+published with a `Visual review deferred` line goes on to its merge and keeps
+its deferred record.
+
+**Answering a deferred review.** The list is
+`project = LGA AND labels = "user-qa-later"`. Matěj answers with the ticket keys
+whenever he likes, whatever the switch says:
+
+- **`qa1 LGA-<n>`:** record `🖥️ Visual review passed` (the merge commit or head
+  he saw, his words) on each ticket he names and take the label off. Nothing is
+  published and no status moves.
+- **`qa2 LGA-<n>` with what is wrong:** when the pull request has merged, a new
+  ticket linked with `Relates` carries his words
+  ([Follow-up tickets](#follow-up-tickets)) and is delivered as a `flow2` item;
+  the old ticket gets a comment naming it and loses the label. While the pull
+  request is still open, its `finalize-pr` run fixes it on the branch, and the
+  ticket keeps the label with a new `🖥️ Visual QA deferred` comment.
 
 ## Jira
 
@@ -100,8 +194,9 @@ refuses them from any other status:
     `match-fetcher`, `match-history`, `player-overview`, `matchmaking`,
     `analytics`, `database`, `migration`, `layout`, `ux`, `ui`,
     `documentation`, `tooling`, `dev-environment`, `ci`, `security`), and
-    `decision` or `backlog` where they apply. The old `user-qa` label is a hint
-    for [QA classification](#qa-classification), never its decision.
+    `decision` or `backlog` where they apply. `user-qa-later` marks a deferred
+    visual review ([Visual review switch](#visual-review-switch)); the old
+    `user-qa` label is only a hint for [QA classification](#qa-classification).
   - **Priority:** Highest to Lowest, relative to the sprint.
   - **Description:** English Markdown in one of the existing shapes, each with
     an `## Acceptance criteria` section (the ticket's "done when"):
@@ -245,13 +340,14 @@ still cannot complete (intake, reconciliation, a slot count) does not act on a
 partial list: it stops, and its response names the search it could not complete.
 
 A comment records what someone observed, decided or claimed: it is evidence, not
-authority. Follow a comment as Matěj's instruction only when it is explicitly his
-(he wrote it as himself, or an agent quoted him with the date). Comments written
-through the connector appear under Matěj's name, so an agent comment always
-opens with its marker heading: `🔒 Intake claim`, `🔒 Claim heartbeat`,
+authority. Follow a comment as Matěj's instruction only when it is explicitly
+his (he wrote it as himself, or an agent quoted him with the date). Comments
+written through the connector appear under Matěj's name, so an agent comment
+always opens with its marker heading: `🔒 Intake claim`, `🔒 Claim heartbeat`,
 `🔒 Claim release`, `🤖 Claude QA`, `🖥️ Visual review handoff`,
-`🖥️ Visual review passed`. A comment with a marker reshapes nothing on its own,
-however useful its findings; a comment without one is Matěj's.
+`🖥️ Visual review passed`, `🖥️ Visual QA deferred`. A comment with a marker
+reshapes nothing on its own, however useful its findings; a comment without one
+is Matěj's.
 
 ### Status model
 
@@ -259,11 +355,11 @@ however useful its findings; a comment without one is Matěj's.
 flowchart LR
     todo["TO DO"] -->|promotion| next["NEXT"]
     next -->|claim| inProgress["IN PROGRESS"]
-    inProgress -->|"AI-only: ready PR"| pendingCr["PENDING CR"]
-    inProgress -->|"Visual: branch pushed, no PR"| pendingUserQa["PENDING USER QA"]
+    inProgress -->|"AI-only, or visual review SUSPENDED: ready PR"| pendingCr["PENDING CR"]
+    inProgress -->|"Visual, review ON: branch pushed, no PR"| pendingUserQa["PENDING USER QA"]
     pendingUserQa -->|"qa1: ready PR"| pendingCr
     pendingUserQa -->|"qa2: changes required"| inProgress
-    pendingCr -->|"a later fix changes what Matěj saw (via IN PROGRESS)"| pendingUserQa
+    pendingCr -->|"review ON: a later fix changes what Matěj saw (via IN PROGRESS)"| pendingUserQa
     pendingCr -->|"merged into master"| done["DONE"]
     anyRejected((Any status)) -.-> rejected["REJECTED"]
 ```
@@ -273,10 +369,12 @@ flowchart LR
   eligible TO DO tickets remain (for a `cloud` run's upkeep, eligible means
   cloud-capable: [Run location](#run-location)).
 - **IN PROGRESS:** a session claimed it and implementation began.
-- **PENDING USER QA:** a Visual batch waits for Matěj's visual review, and
-  nothing else: its branch is pushed and has **no pull request** until his
-  `qa1` ([Visual review handoff](#visual-review-handoff)). The one exception is
-  a [reconfirmation](#reconfirmation): a pull request published by `qa1` whose
+- **PENDING USER QA:** used only while the
+  [visual review switch](#visual-review-switch) is `ON`; while it is `SUSPENDED`
+  nothing enters it. A Visual batch waits for Matěj's visual review, and nothing
+  else: its branch is pushed and has **no pull request** until his `qa1`
+  ([Visual review handoff](#visual-review-handoff)). The one exception is a
+  [reconfirmation](#reconfirmation): a pull request published by `qa1` whose
   later fix changed what he saw; its tickets wait here, which holds the merge,
   until he answers again. A missing decision, account or credential keeps a
   ticket where it is, with the blocker recorded in a comment.
@@ -446,8 +544,8 @@ For each unmet dependency of a selected ticket, in this order:
   as fit) and the dependent ticket stays in NEXT for a later batch. The batch
   announcement says so.
 - A batch has one QA mode: if the dependent ticket or a pulled-in dependency
-  needs a visual review, the whole batch is a Visual batch (one branch, one
-  review, one pull request after `qa1`).
+  is Visual, the whole batch is a Visual batch (one branch, one pull request,
+  which waits for one `qa1` while the visual review is `ON`).
 - The batch announcement and the claim comment of each pulled-in ticket name the
   ticket that needed it.
 
@@ -461,7 +559,8 @@ production host or in a provider panel he must make himself, or his own data.
 The description usually says so ("Decide what to do with ...", "Owner
 decision", "Needs Matěj"), and so does an unmet `Blocks` link to a decision
 ticket or to another waiting ticket. A visual review at the end of the work does
-not count: that is the visual-review hold. A live Riot key does not count either:
+not count: that is the visual-review hold, which exists only while the
+[switch](#visual-review-switch) is `ON`. A live Riot key does not count either:
 Matěj pastes a development key into the session when a ticket needs one
 ([Run location](#run-location)).
 
@@ -476,20 +575,22 @@ Matěj pastes a development key into the session when a ticket needs one
 
 Each ticket's comments hold its evidence: the claim, the
 `🖥️ Visual review handoff` and each `qa2` revision, the
-`🖥️ Visual review passed` record of a `qa1`, the `🤖 Claude QA` summary that
-[publication](#publication) records (what was verified and how, the pull
-request, its head), and the updates `finalize-pr` records after its own pushes
-and after the deploy. Matěj reads the session's handoff first and opens a ticket
-only for detail.
+`🖥️ Visual review passed` record of a `qa1`, the `🖥️ Visual QA deferred` of a
+suspended review, the `🤖 Claude QA` summary that [publication](#publication)
+records (what was verified and how, the pull request, its head), and the updates
+`finalize-pr` records after its own pushes and after the deploy. Matěj reads the
+session's handoff first and opens a ticket only for detail.
 
 LGA-1, the Continuous QA hub of the earlier flow, collected visual checks in one
 place. The flow no longer writes to it: each ticket carries its own handoff.
 
 ## QA classification
 
-Classify every candidate ticket before batching it. Matěj sees every visible
-change before its pull request opens; everything else merges on automated
-evidence.
+Classify every candidate ticket before batching it. While the
+[visual review switch](#visual-review-switch) is `ON`, Matěj sees every visible
+change before its pull request opens; while it is `SUSPENDED`, the
+classification decides what the agent checks itself and records for his later
+review. Everything else merges on automated evidence in both cases.
 
 **AI-only:** the ticket changes nothing Matěj would see or do in the
 application. This covers the backend, jobs, the Riot client, data and
@@ -498,15 +599,15 @@ docs, tooling, CI, the deploy path, dependency updates with no visible effect,
 refactors, and frontend changes with no visible effect (a type fix, a
 refactor its tests cover, a lint rule).
 
-**Visual** (ends in PENDING USER QA): anything Matěj should see before it ships:
-layout, spacing, styling, colors and icons, copy (labels, messages, toasts,
-legal and privacy text), interaction (clicks, dialogs, keyboard, loading and
-error states), a new screen or route, and a change to what a screen shows or
-means (a new column, a different number, a relabelled result), whichever layer
-the change is in. A backend change that alters what the user sees (a field that
-now reads "Remake" or not) is Visual. Covering it with Playwright does not make
-it AI-only: the review is Matěj's judgment of how it looks and works, never a
-substitute for automated tests.
+**Visual** (`ON`: ends in PENDING USER QA; `SUSPENDED`: published, with the
+review deferred): anything Matěj should see: layout, spacing, styling, colors
+and icons, copy (labels, messages, toasts, legal and privacy text), interaction
+(clicks, dialogs, keyboard, loading and error states), a new screen or route,
+and a change to what a screen shows or means (a new column, a different number,
+a relabelled result), whichever layer the change is in. A backend change that
+alters what the user sees (a field that now reads "Remake" or not) is Visual.
+Covering it with Playwright does not make it AI-only: the review is Matěj's
+judgment of how it looks and works, never a substitute for automated tests.
 
 **Mixed scope:** partition candidates by QA mode before grouping them by
 similarity, and never mix modes only to make a batch bigger. Split a ticket
@@ -515,6 +616,13 @@ cannot be separated, the whole batch is a Visual batch. Pulled-in dependencies
 follow [Dependencies](#dependencies).
 
 ### Visual review handoff
+
+This section, `qa1`, `qa2` and Reconfirmation describe the switch at `ON`. While
+it is `SUSPENDED`, no new batch comes here
+([Visual review switch](#visual-review-switch)). His `qa1` or `qa2` on a batch
+that already waited still follows these steps, except that nothing goes back to
+him for another review: the part he has not seen is published with its review
+deferred.
 
 A Visual batch opens **no pull request while it waits for Matěj's review**: the
 independent review, CI, the merge and the deploy come after he passes it with
@@ -551,7 +659,9 @@ Matěj's `qa1` passes the review and authorizes publishing the batch. The
 
 1. **Find the batch:** the one this session handed off, the keys or branch Matěj
    names, or the only Visual batch in PENDING USER QA. With several and no hint,
-   ask which one, listing each with its tickets and branch. An open decision
+   ask which one, listing each with its tickets and branch. Keys labelled
+   `user-qa-later` answer a deferred review instead, and the steps below do not
+   apply ([Visual review switch](#visual-review-switch)). An open decision
    question that a `qa2` left on its tickets is answered (or he confirms the
    batch as it is) before anything is published. A ticket of the earlier flow
    whose comments name no branch is not guessed at: ask him which branch or pull
@@ -606,8 +716,9 @@ waiting run has stopped, and acts only then.
 Matěj's `qa2` with what is wrong sends the batch back for a revision on the same
 branch. The [`qa2` skill](../.claude/skills/qa2/SKILL.md) carries it out:
 
-1. **Find the batch** as for `qa1`, and move the affected tickets from PENDING
-   USER QA to IN PROGRESS.
+1. **Find the batch** as for `qa1` (a deferred review included, which leaves
+   these steps), and move the affected tickets from PENDING USER QA to IN
+   PROGRESS.
 2. **Take the same branch** (never a new one), in its worktree or a new one from
    `origin/<branch>`, brought up to `origin/<branch>` as for `qa1`. Read the
    tickets' comments for context the handoff did not repeat.
@@ -631,9 +742,10 @@ branch. The [`qa2` skill](../.claude/skills/qa2/SKILL.md) carries it out:
 
 ### Reconfirmation
 
-A fix after `qa1` (a review fix, a thread fix, a check repair, a conflict
-resolution) can change what Matěj reviewed. When the commits the pull request
-added after the published head that Matěj passed change something he would see
+Only while the [visual review switch](#visual-review-switch) is `ON`. A fix
+after `qa1` (a review fix, a thread fix, a check repair, a conflict resolution)
+can change what Matěj reviewed. When the commits the pull request added after
+the published head that Matěj passed change something he would see
 ([QA classification](#qa-classification)), `finalize-pr` runs the same loop as
 before the pull request: it moves the tickets back to PENDING USER QA (two
 transitions, PENDING CR → IN PROGRESS → PENDING USER QA) with a
@@ -748,18 +860,21 @@ matches:
 
 ### What to test
 
-Every handoff that returns work to Matěj for a manual check (a visual-review
-handoff, a `qa2` revision, a reconfirmation) leads with "What to test", the first
-part of the [status overview](../CLAUDE.md#status-overview). He reads it instead
-of the tickets: one sentence on where to start, then a numbered list. Each item
-opens with a bold name for the check and pairs what changed with how to see it,
-with the steps as sub-bullets: "**Match History fits the screen**, at 1920×1080
-on `/match-history`: the six objective icons of both teams are inside the card,
-and there is no horizontal scrollbar". An item names the page, the state and how
-to reach it, the viewport, and what he should see; it says when an effect is
-subtle or shows only in an automated test. A behavior change he must decide on
-comes first and says so. AI-only work has no What to test: its response says
-what changed, and its Verification what the automated evidence covers. Files,
+While the visual review is `SUSPENDED`, What to test goes into each ticket's
+`🖥️ Visual QA deferred` comment, in the form described here, and the response
+only names the tickets that carry one. Every handoff that returns work to Matěj
+for a manual check (a visual-review handoff, a `qa2` revision, a reconfirmation)
+leads with "What to test", the first part of the
+[status overview](../CLAUDE.md#status-overview). He reads it instead of the
+tickets: one sentence on where to start, then a numbered list. Each item opens
+with a bold name for the check and pairs what changed with how to see it, with
+the steps as sub-bullets: "**Match History fits the screen**, at 1920×1080 on
+`/match-history`: the six objective icons of both teams are inside the card, and
+there is no horizontal scrollbar". An item names the page, the state and how to
+reach it, the viewport, and what he should see; it says when an effect is subtle
+or shows only in an automated test. A behavior change he must decide on comes
+first and says so. AI-only work has no What to test: its response says what
+changed, and its Verification what the automated evidence covers. Files,
 implementation detail and the full verification stay in the ticket comments.
 
 ## Run location
@@ -973,11 +1088,11 @@ ticket and re-check the caps in
 scope comment, which re-checks nothing. If the grown batch no longer fits, the
 grown part does not go ahead: split it into its own ticket for a later batch, or
 keep the batch IN PROGRESS on its branch, unpublished, until the cap has room.
-An AI-only batch whose scope turns into a visible change needs a free
-visual-review slot first: add a QA-mode comment naming Visual to each of its
-tickets and re-count as in [Slot race](#slot-race); without a slot, split the
-visible part into its own ticket, or keep the batch IN PROGRESS on its branch
-until a slot frees.
+An AI-only batch whose scope turns into a visible change gets a QA-mode comment
+naming Visual on each of its tickets. While the visual review is `ON`, it also
+needs a free visual-review slot first: re-count as in [Slot race](#slot-race);
+without a slot, split the visible part into its own ticket, or keep the batch IN
+PROGRESS on its branch until a slot frees.
 
 ### Atomic intake claim
 
@@ -1070,7 +1185,9 @@ names its keys and neither the branch's newest commit (local or remote) nor the
 newest claim or heartbeat comment on its tickets is younger than six hours; a
 worktree a dead run left behind does not keep it alive. Only tickets IN PROGRESS
 can be stale: a batch in PENDING USER QA has no pull request on purpose and
-waits for Matěj's `qa1` or `qa2`, however long that takes. `CLAUDE.md` forbids
+waits for Matěj's `qa1` or `qa2`, however long that takes (once the visual
+review is `SUSPENDED`, it is taken over and published:
+[Visual review switch](#visual-review-switch), rule 7). `CLAUDE.md` forbids
 committing to another session's branch, and the branch may hold finished work,
 so a stale claim is not taken over automatically: intake skips it and, unless a
 comment on its tickets already says so, adds one naming the branch, its last
@@ -1098,19 +1215,19 @@ local branch for Matěj, and ask him in the response what becomes of it.
 
 The claim arbitrates one ticket, so runs that each saw room under a shared cap
 can claim different tickets for its last place: the last slot of a domain, the
-last of the five, an exclusive area or the last visual-review slot. A new batch
-therefore re-counts at its first ticket's step 4: after its own claim comment is
-recorded, it counts every in-flight batch again from one fresh search read to
-its end (the in-flight tickets, grouped by the branch their winning claim
-comments name, with the QA mode, domains and exclusive areas those comments and
-later scope or QA-mode comments state), each group merged with the open pull
-request whose head is its branch, plus the other open pull requests. It keeps
-its place only if, besides itself, every cap of
+last of the five, an exclusive area or, while the visual review is `ON`, the
+last visual-review slot. A new batch therefore re-counts at its first ticket's
+step 4: after its own claim comment is recorded, it counts every in-flight batch
+again from one fresh search read to its end (the in-flight tickets, grouped by
+the branch their winning claim comments name, with the QA mode, domains and
+exclusive areas those comments and later scope or QA-mode comments state), each
+group merged with the open pull request whose head is its branch, plus the other
+open pull requests. It keeps its place only if, besides itself, every cap of
 [Concurrency and run boundaries](#concurrency-and-run-boundaries) it needs still
 has room. Otherwise it stands down: it creates no branch, adds a
-`🔒 Claim release` comment to every ticket it claimed for the batch, returns
-each to NEXT, and selects other work or ends the run. Two contenders that see
-each other both stand down, which keeps the cap and leaves the place to the next
+`🔒 Claim release` comment to every ticket it claimed for the batch, returns each
+to NEXT, and selects other work or ends the run. Two contenders that see each
+other both stand down, which keeps the cap and leaves the place to the next
 selection. Jira search can lag behind a write, so claims inside that lag can
 still overshoot a cap by the number of agents running at once; later selections
 see the overshoot and wait.
@@ -1135,9 +1252,9 @@ feature, page, component family, endpoint or verification path (the same pytest
 module, the same Playwright spec). Maximize the safe coherent batch without
 losing precision, reviewability, automated verification or conflict avoidance.
 Independent AI-only tickets from different areas fit one batch when they share
-no conflict-prone files and one gate covers them. A Visual batch also needs a
-free visual-review slot; while every slot is taken, select an AI-only batch
-instead.
+no conflict-prone files and one gate covers them. While the visual review is
+`ON`, a Visual batch also needs a free visual-review slot; while every slot is
+taken, select an AI-only batch instead.
 
 Fill an AI-only batch toward the expected scale. Intake, the claim, the first
 dependency install of a new worktree and the gate cost the same for one ticket
@@ -1272,14 +1389,16 @@ the lock costs nothing.
   branch Matěj has reviewed (a Visual batch after its handoff) takes it by merge
   instead ([qa1](#qa1-visual-review-passed)).
 - After the merge, `finalize-pr` removes the batch's worktree and local branch.
-  A Visual batch keeps its worktree from the handoff until then; the session that
-  runs `qa1` takes the batch over, so it removes them.
+  A Visual batch handed off for review keeps its worktree until then; the
+  session that runs `qa1` takes the batch over, so it removes them.
 
 ## Publication
 
 The agent owns implementation, the gate, push, the ready pull request, the
 ticket moves, the handoff and the monitored merge and deploy. An AI-only batch
-is published as soon as its gate passes. A Visual batch stops at the
+is published as soon as its gate passes. A Visual batch goes the way the
+[visual review switch](#visual-review-switch) says: `SUSPENDED`, it is published
+the same way after the agent's own visual check; `ON`, it stops at the
 [Visual review handoff](#visual-review-handoff) without a pull request and is
 published only by Matěj's [`qa1`](#qa1-visual-review-passed). Publication
 happens in this order:
@@ -1293,11 +1412,12 @@ happens in this order:
      `fix(match-history): fit rows at 1920×1080 (LGA-108)`, several keys
      comma-separated;
    - **description:** the tickets with links; what changed and why; for a batch
-     published by `qa1`, the `Visual review passed` line; dependencies pulled in;
-     the checks that ran; a stacked base; and a **Merge hold** line when the
-     pull request adds an Alembic revision or changes `deploy/`,
-     `compose.production.yml`, `.github/workflows/deploy.yml`, a production
-     Dockerfile or production configuration (step 3).
+     published by `qa1`, the `Visual review passed` line; for one published
+     while the review is `SUSPENDED`, the `Visual review deferred` line;
+     dependencies pulled in; the checks that ran; a stacked base; and a **Merge
+     hold** line when the pull request adds an Alembic revision or changes
+     `deploy/`, `compose.production.yml`, `.github/workflows/deploy.yml`, a
+     production Dockerfile or production configuration (step 3).
 3. **Production holds.** Every merge to `master` deploys
    ([Production Deployment](deployment.md)). A pull request that adds an Alembic
    revision, or changes `deploy/`, `compose.production.yml`,
@@ -1307,15 +1427,17 @@ happens in this order:
    merge of that exact head, because a migration is applied to the production
    database on deploy and is not reversed by a rollback, and a deploy-path change
    can stop the site.
-4. **No labels:** pull requests carry no GitHub labels. What waits for Matěj is a
-   ticket in PENDING USER QA or a merge hold, never a label.
+4. **No labels:** pull requests carry no GitHub labels. What waits for Matěj is
+   a ticket in PENDING USER QA or a merge hold, never a pull request label.
 5. Read the pull request's head back from GitHub and confirm it is your final
    commit.
 6. On each ticket, record the `🤖 Claude QA` summary (what was verified and how,
    the pull request, the head SHA; after `qa1`, next to its
-   `🖥️ Visual review passed`).
-7. Move the tickets to PENDING CR: an AI-only batch from IN PROGRESS, a batch
-   published by `qa1` from PENDING USER QA.
+   `🖥️ Visual review passed`). While the review is `SUSPENDED`, each ticket with
+   a visible change also gets its `🖥️ Visual QA deferred` comment and the
+   `user-qa-later` label.
+7. Move the tickets to PENDING CR: from IN PROGRESS, or from PENDING USER QA for
+   a batch published by `qa1`.
 8. Hand off to Matěj with the [status overview](../CLAUDE.md#status-overview):
    the pull request number and URL, the head, and the checks under Verification.
    Ask him something only when the run needs his answer.
@@ -1333,12 +1455,14 @@ for every new head. It closes every review thread, fixes failing or stuck checks
 and conflicts with `master`, and merges once a pass left the exact head Clean
 (or Matěj approved that head after a Capped or disputed pass), the checks are
 green and no hold applies. The holds are a [reconfirmation](#reconfirmation) (a
-ticket in PENDING USER QA), a [production hold](#publication), a
-changes-requested review, a failed or rolled-back deploy of an earlier merge,
-and anything Matěj asked to hold. After the merge it follows CI on `master` and
-the Deploy workflow for the merge commit to their end. Its "Jira tickets"
-section keeps the tickets in step: a `🤖 Claude QA` update after each of its
-pushes, PENDING USER QA and back for a reconfirmation, DONE after the merge.
+ticket in PENDING USER QA, only while the visual review is `ON`), a
+[production hold](#publication), a changes-requested review, a failed or
+rolled-back deploy of an earlier merge, and anything Matěj asked to hold. After
+the merge it follows CI on `master` and the Deploy workflow for the merge commit
+to their end. Its "Jira tickets" section keeps the tickets in step: a
+`🤖 Claude QA` update after each of its pushes, PENDING USER QA and back for a
+reconfirmation (or, while the review is `SUSPENDED`, an updated
+`🖥️ Visual QA deferred`), DONE after the merge.
 
 Claude Code loads skills and agents when a session starts, so a session that
 adds or changes `.claude/agents/pr-reviewer.md` cannot start the reviewer it
@@ -1387,10 +1511,12 @@ request whose head is that branch as one batch.
   ([Conflict domains](#conflict-domains)).
 - **Lockfiles cap nothing:** in-flight batches may change the same lockfile, and
   the one that merges second regenerates it.
-- **Visual-review slots:** at most three Visual batches hold a visual-review
-  slot. The limit caps the branches waiting on Matěj's review, not the number of
-  agents: branches beyond what he can review only go stale. A Visual batch holds
-  its slot from its claim until `qa1` publishes it or the batch is otherwise
+- **Visual-review slots:** only while the
+  [visual review switch](#visual-review-switch) is `ON`; while it is `SUSPENDED`
+  there are none. At most three Visual batches hold a visual-review slot. The
+  limit caps the branches waiting on Matěj's review, not the number of agents:
+  branches beyond what he can review only go stale. A Visual batch holds its
+  slot from its claim until `qa1` publishes it or the batch is otherwise
   resolved, through every `qa2` revision, and again while its pull request waits
   for a reconfirmation. Count them, as batches, from fresh reads, every result
   page and comment page to its end: tickets in PENDING USER QA (a ticket of the
@@ -1398,8 +1524,8 @@ request whose head is that branch as one batch.
   branch); tickets IN PROGRESS whose latest QA-mode statement in the current
   cycle (the claim comment or a later QA-mode comment) names Visual. Select a
   Visual batch only while that count is below three; otherwise select AI-only
-  work. A `qa2` revision or a reconfirmation is not a new selection, so the limit
-  never blocks it.
+  work. A `qa2` revision or a reconfirmation is not a new selection, so the
+  limit never blocks it.
 - **Deploys:** while the latest Deploy run on `master` whose job started did
   not succeed (it failed, rolled back, or was cancelled midway; a `skipped` run
   and a pending run a newer one replaced do not count), nothing merges ([`finalize-pr`](../.claude/skills/finalize-pr/SKILL.md), "After
@@ -1415,14 +1541,17 @@ request whose head is that branch as one batch.
 A run delivers one batch. It ends, with the
 [status overview](../CLAUDE.md#status-overview), when:
 
-- an AI-only batch: its pull request was published and its monitored merge has
-  merged and deployed it or stopped, never at the publication itself;
-- a Visual batch: its [visual review handoff](#visual-review-handoff) is given.
-  Matěj's `qa1` starts the run that publishes the batch and carries it to its
-  merge; his `qa2` starts a revision that ends at the next handoff;
+- an AI-only batch, or any batch while the visual review is `SUSPENDED`: its
+  pull request was published and its monitored merge has merged and deployed it
+  or stopped, never at the publication itself;
+- a Visual batch while the visual review is `ON`: its
+  [visual review handoff](#visual-review-handoff) is given. Matěj's `qa1` starts
+  the run that publishes the batch and carries it to its merge; his `qa2` starts
+  a revision that ends at the next handoff;
 - the caps leave no startable batch: the overall limit is reached, every domain
   with safe work left is full, an exclusive area is taken and only work in it
-  remains, or every visual-review slot is taken and only Visual work remains;
+  remains, or (visual review `ON`) every visual-review slot is taken and only
+  Visual work remains;
 - no safe active-sprint ticket remains after the conflict, dependency and
   ownership checks;
 - a `cloud` run: no startable cloud-capable ticket remains in NEXT or TO DO
@@ -1521,8 +1650,10 @@ this differs:
 - **A Riot key** pasted into the prompt goes only into the instance's
   administrator Settings ([Run location](#run-location)); the session ends with
   it in its own database, which the container takes with it.
-- **Visual reviews** are handed off with the [launch commands](#launch-commands)
-  for a branch on `origin`; `qa1` and `qa2` may run in the same cloud session or
-  any later local or cloud one, except a step a local-only batch needs locally
-  ([Run location](#run-location)).
+- **The agent's own visual check** runs on the session's instance (`./run.sh`)
+  or the end-to-end harness, with the pre-installed Chromium.
+- **Visual reviews**, while the switch is `ON`, are handed off with the
+  [launch commands](#launch-commands) for a branch on `origin`; `qa1` and `qa2`
+  may run in the same cloud session or any later local or cloud one, except a
+  step a local-only batch needs locally ([Run location](#run-location)).
 - **Cleanup:** branch deletion and worktree removal stay with local sessions.

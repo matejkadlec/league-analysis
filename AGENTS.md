@@ -52,10 +52,14 @@ investigating local runtime failures. Configuration changes require a restart.
 
 ## Delivery
 
-Run checks proportional to the change, and the complete gate before publishing
-a pull request. Let pre-commit hooks run. Report test results and limitations
+Run checks proportional to the change, and the complete gate before publishing a
+pull request. Let pre-commit hooks run. Report test results and limitations
 accurately; local validation is distinct from GitHub CI and owner approval.
-Intentional interface changes require owner visual review before publication.
+Intentional interface changes require owner visual review before publication
+while the
+[visual review switch](docs/ai-development-flow.md#visual-review-switch) is
+`ON`; while it is `SUSPENDED`, the agent checks them itself, publishes them and
+records what the owner should test later.
 
 A merge to `master` deploys to production once the Quality Checks workflow
 passes; [docs/deployment.md](docs/deployment.md) is the authority for the
@@ -70,13 +74,15 @@ Do not commit or push without authorization, push task changes directly to
 project `LGA`; keep the issue current, and mark it done only after its pull
 request is merged.
 
-Agent delivery follows [docs/ai-development-flow.md](docs/ai-development-flow.md)
-through the `flow1`, `flow2`, `qa1`, `qa2` and `finalize-pr` skills. Starting
-one of them authorizes its commits, pushes, pull requests and Jira updates. A
-change the owner should see is pushed for his visual review before any pull
-request opens. An AI-only pull request is merged by `finalize-pr` once an
-independent review of its exact head is clean and every check is green; a pull
-request that adds an Alembic revision or changes the deploy path or production
-configuration waits for the owner's approval of that head before it merges.
-Outside such a run, do not merge or continue modifying a published pull request
-without an explicit request, and never bypass the `master` ruleset.
+Agent delivery follows
+[docs/ai-development-flow.md](docs/ai-development-flow.md) through the `flow1`,
+`flow2`, `qa1`, `qa2` and `finalize-pr` skills. Starting one of them authorizes
+its commits, pushes, pull requests and Jira updates. While the visual review
+switch is `ON`, a change the owner should see is pushed for his visual review
+before any pull request opens. A published pull request is merged by
+`finalize-pr` once an independent review of its exact head is clean and every
+check is green; a pull request that adds an Alembic revision or changes the
+deploy path or production configuration waits for the owner's approval of that
+head before it merges. Outside such a run, do not merge or continue modifying a
+published pull request without an explicit request, and never bypass the
+`master` ruleset.

@@ -9,10 +9,11 @@ that ends every response. The rules of the delivery flow live in
 [docs/ai-development-flow.md](docs/ai-development-flow.md).
 
 - **Owner:** Matěj. Agents do most of the implementation; he sets direction,
-  plans in Jira, reviews visible changes and approves merges that touch the
-  production schema or deploy path. **Communicate in English** in the
-  repository, Jira and pull requests. Every response to him ends with the
-  [status overview](#status-overview).
+  plans in Jira, reviews visible changes (before the pull request or later, as
+  the [visual review switch](docs/ai-development-flow.md#visual-review-switch)
+  says) and approves merges that touch the production schema or deploy path.
+  **Communicate in English** in the repository, Jira and pull requests. Every
+  response to him ends with the [status overview](#status-overview).
 
 ## Delivery skills
 
@@ -23,13 +24,17 @@ The skills live in [`.claude/skills/`](.claude/skills/) and take the rules from
 | --- | --- |
 | `flow1` [`cloud`\|`local`] | Takes a batch of active-sprint LGA tickets (NEXT first, then TO DO) and delivers it |
 | `flow2` [`cloud`\|`local`] | Turns Matěj's task description into LGA tickets and delivers them the same way |
-| `qa1` | Matěj passed a visual review: publish the batch and carry it to its merge |
-| `qa2` | Matěj asks for changes after a visual review: revise the same branch and hand it back |
+| `qa1` | Matěj passed a visual review: publish the batch and carry it to its merge; for a deferred review, record it |
+| `qa2` | Matěj asks for changes after a visual review: revise the same branch and hand it back; for a deferred review, deliver them as a new ticket |
 | `finalize-pr <n>` | Independent review, fixes, merge, and the CI and deploy that follow |
 
-An AI-only batch ends in one ready pull request that `finalize-pr` merges; a
-Visual batch ends in a pushed branch, without a pull request, for Matěj's
-review. The independent reviewer is [`.claude/agents/pr-reviewer.md`](.claude/agents/pr-reviewer.md).
+An AI-only batch ends in one ready pull request that `finalize-pr` merges. A
+Visual batch does the same while the
+[visual review switch](docs/ai-development-flow.md#visual-review-switch) is
+`SUSPENDED`, and ends in a pushed branch, without a pull request, for Matěj's
+review while it is `ON`. That one line in the flow document holds the value;
+read it there, never assume it. The independent reviewer is
+[`.claude/agents/pr-reviewer.md`](.claude/agents/pr-reviewer.md).
 
 ## Commands
 
@@ -128,10 +133,15 @@ first runs that script, never a bare `lga-cloud-up`, and reads
 
 - Open them ready for review (never drafts) against `master`. The description
   says what changed, why, and which checks passed.
-- Work Matěj should see is reviewed before its pull request exists: push the
-  branch, tell him what to look at and how, and stop. His `qa1` opens the pull
-  request and `finalize-pr` follows; his `qa2` with changes gets them made and a
-  new handoff
+- While the
+  [visual review switch](docs/ai-development-flow.md#visual-review-switch) is
+  `SUSPENDED`, work Matěj should see gets its pull request straight away: check
+  it yourself with Playwright and screenshots, record What to test on each
+  ticket with the label `user-qa-later`, and never record his review as passed.
+  While it is `ON`, such work is reviewed before its pull request exists: push
+  the branch, tell him what to look at and how, and stop. His `qa1` opens the
+  pull request and `finalize-pr` follows; his `qa2` with changes gets them made
+  and a new handoff
   ([flow: Visual review handoff](docs/ai-development-flow.md#visual-review-handoff)).
   Work that needs no visual review gets its pull request straight away. Pull
   requests carry no GitHub labels.
@@ -168,7 +178,9 @@ files, implementation detail and the full evidence stay in the ticket comments.
 It comes in one of two shapes, and both end with Verification.
 
 **Something waits for Matěj's manual check** (a visual review, a revision of
-one, anything he should see before it merges). Four parts:
+one, anything he should see before it merges). A visual review waits only while
+the [visual review switch](docs/ai-development-flow.md#visual-review-switch) is
+`ON`. Four parts:
 
 1. **What to test:** one sentence on where to start (the page and the account),
    then a numbered list. Each item opens with a bold name for the check, gives
@@ -198,7 +210,9 @@ one, anything he should see before it merges). Four parts:
 
 **Nothing waits for his check.** The response says in a few lines what the run
 did: a merged pull request with its link, its merge commit, the deploy result
-and the changes that matter, or where a pull request stands and why. Then
+and the changes that matter, or where a pull request stands and why. When a
+visual review was deferred, one line names the tickets that carry What to test
+(`user-qa-later`); the list itself stays on the tickets. Then
 **Verification ✅**.
 
 In both shapes, whatever the run cannot go on without (a decision, a merge hold,

@@ -15,10 +15,14 @@ rule from [ai-development-flow.md](docs/ai-development-flow.md):
 - `flow2` [`cloud`|`local`]: turn a task description into `LGA` tickets and
   deliver them.
 - `qa1` / `qa2`: the owner's answer to a visual review: publish the batch, or
-  revise it.
+  revise it. They also answer a review deferred to later (`user-qa-later`).
 - `finalize-pr <n>`: the independent review by the read-only
   [`pr-reviewer`](.claude/agents/pr-reviewer.md), the merge, and the CI and
   deploy that follow.
+
+Whether visible work waits for the owner's review before its pull request is one
+line, the
+[visual review switch](docs/ai-development-flow.md#visual-review-switch).
 
 ## Change an existing feature
 
@@ -35,8 +39,11 @@ through the locked migration runner. See [database.md](docs/database.md).
 ## Review and publication
 
 Review the diff, check for secrets and private data, and run the complete gate.
-Changes the owner should see get his visual review before a pull request opens.
-Pull requests from the delivery skills merge through `finalize-pr`; a pull
-request that adds an Alembic revision or changes the deploy path waits for the
-owner's approval before its merge. Any other publication or merge needs his
+While the
+[visual review switch](docs/ai-development-flow.md#visual-review-switch) is
+`ON`, changes the owner should see get his visual review before a pull request
+opens; while it is `SUSPENDED`, the agent checks them and records the review for
+later. Pull requests from the delivery skills merge through `finalize-pr`; a
+pull request that adds an Alembic revision or changes the deploy path waits for
+the owner's approval before its merge. Any other publication or merge needs his
 explicit authorization.

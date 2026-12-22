@@ -1,6 +1,6 @@
 ---
 name: flow2
-description: Turn Matěj's task description into LGA Jira tickets in the active sprint (the existing ticket format - a parent epic only when one fits, labels, priority, an "Acceptance criteria" section, English), claim them (IN PROGRESS) and implement them right away through the flow1 lifecycle, pulling in unfinished dependencies (an AI-only batch ends in a merged and deployed pull request, a Visual batch in a visual-review handoff for qa1 or qa2). Takes an optional run location: "flow2 cloud" (the default) delivers only the items a cloud session can do and leaves local-only ones captured but unclaimed; "flow2 local" delivers local-only items first, then the rest. Use when the user describes a task and says "flow2", "flow2 cloud" or "flow2 local".
+description: Turn Matěj's task description into LGA Jira tickets in the active sprint (the existing ticket format - a parent epic only when one fits, labels, priority, an "Acceptance criteria" section, English), claim them (IN PROGRESS) and implement them right away through the flow1 lifecycle, pulling in unfinished dependencies (the batch ends in a merged and deployed pull request; only while the visual review switch is ON does a Visual batch end in a visual-review handoff for qa1 or qa2). Takes an optional run location: "flow2 cloud" (the default) delivers only the items a cloud session can do and leaves local-only ones captured but unclaimed; "flow2 local" delivers local-only items first, then the rest. Use when the user describes a task and says "flow2", "flow2 cloud" or "flow2 local".
 ---
 
 # flow2: capture then deliver
@@ -45,10 +45,10 @@ session's own instance (_Run location_), never into a ticket, a file or a log.
    precondition is false on every run.
 5. Inspect in-flight ownership, conflicts and dependencies before implementing,
    exactly as `flow1` steps 1 and 2 do, including the conflict domains, the
-   exclusive areas, the pending-batch slots and the visual-review limit (a
-   lockfile shared with an in-flight batch holds nothing back: the batch that
-   merges second regenerates it). Pull unfinished dependencies into the batch
-   under _Dependencies_.
+   exclusive areas, the pending-batch slots and, while the visual review is `ON`
+   (_Visual review switch_), the visual-review limit (a lockfile shared with an
+   in-flight batch holds nothing back: the batch that merges second regenerates
+   it). Pull unfinished dependencies into the batch under _Dependencies_.
 6. Claim every ticket you will implement through the atomic intake claim before
    writing any implementation, as `flow1` step 5 requires. A ticket this run
    just created is claimed the same way; creating it grants no ownership. A
@@ -58,9 +58,11 @@ session's own instance (_Run location_), never into a ticket, a file or a log.
    `flow1 local` or `flow2 local` run delivers.
 7. Implement as much of the safe coherent scope as current precision allows,
    then follow `flow1` steps 6 to 11 for validation, the ticket statuses,
-   concurrency and the stop rules: an AI-only batch is published and carried to
-   its merge and deploy; a Visual batch is pushed without a pull request and
-   handed to Matěj (the status overview with its _Launch commands_) for `qa1` or
-   `qa2`.
+   concurrency and the stop rules: the batch is published and carried to its
+   merge and deploy, a Visual one included while the visual review is
+   `SUSPENDED` (checked by you, with What to test and `user-qa-later` on its
+   tickets). While it is `ON`, a Visual batch is pushed without a pull request
+   and handed to Matěj (the status overview with its _Launch commands_) for
+   `qa1` or `qa2`.
 8. Leave blocked tickets in the appropriate non-complete state with the exact
    dependency recorded (a `Blocks` link and a comment).
