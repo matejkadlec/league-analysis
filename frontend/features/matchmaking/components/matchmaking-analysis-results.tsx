@@ -336,6 +336,7 @@ export function MatchmakingAnalysisResults({
           results.player_ranks,
           effectiveScope,
           shownAnalysis.puuid,
+          results.ally_tier_counts,
         )
       : null;
   const allyRank = scopedRanks

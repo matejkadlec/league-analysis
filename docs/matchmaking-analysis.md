@@ -247,7 +247,9 @@ that boundary is approximate, in three ways:
 - **Duo rule.** Older runs flagged a teammate met twice as a duo partner
   whatever the spine size. On a 10-match run that is the current rule; on a
   larger one it flagged more DuoQ matches and removed more allies from the
-  ally averages than the scaled threshold does.
+  ally averages than the scaled threshold does. The client's SoloQ/DuoQ rank
+  slices follow the rule the run was completed under, which its stored ally
+  tier counts reveal.
 - **Spine match in the sample.** Older runs counted the spine match in every
   participant's win rate, which pulled the gap toward the analyzed player's
   own record by about `10 pp × (2p − 1)`. A run with a winning record reads
