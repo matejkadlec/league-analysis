@@ -35,8 +35,9 @@ PREVIOUS_PLATFORM_SQL = (
 # what each database happens to hold: the schema stays one list everywhere,
 # the match id keeps its original `PH2_` / `TH2_` prefix, and `sea` serves
 # both shards, so routing a stored match is unchanged. The PUUID survived the
-# merge, so a player row moves with no other change. No row is expected: the
-# Match Fetcher syncs only games since 2026-01-01, a year after the merge.
+# merge, so a player row moves with no other change. Few rows are expected: the
+# Match Fetcher syncs only games since 2026-01-01, and games Matchmaking
+# Analysis stores later go through `normalize_match_platform`, which maps alike.
 RETIRE_PLAYER_PLATFORMS = (
     "UPDATE core.players SET platform = 'sg2' WHERE platform IN ('ph2', 'th2')"
 )

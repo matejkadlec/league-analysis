@@ -127,7 +127,10 @@ return an empty history that looks like a legitimate answer.
 hosts, so both are gone from the enum and the server picker; revision
 `20261123_0037` moved any stored player or match on them to `sg2`, where the
 PUUID and the match ID (which keeps its `PH2_`/`TH2_` prefix) still resolve
-(LGA-114).
+(LGA-114). MATCH-V5 still sends `platformId` PH2 or TH2 for a game from before
+the merge (Matchmaking Analysis reads match lists without a start time), so
+`normalize_match_platform()` stores those on `sg2` too; every request input
+keeps refusing both ids.
 
 ACCOUNT-V1 has fewer regional clusters than MATCH-V5: `americas`, `asia` and
 `europe`, each returning the same account, while MATCH-V5 also has `sea` for

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db_session import rollback_quietly
-from app.core.riot_api.constants import normalize_platform
+from app.core.riot_api.constants import normalize_match_platform
 from app.core.riot_api.models import MatchDTO, MatchTimelineDTO, ParticipantDTO
 from app.features.players.identity import upsert_player_statement
 
@@ -61,7 +61,7 @@ def build_match_record(
     """Build a Match row from a Riot match DTO."""
     match = Match(
         match_id=match_dto.metadata.match_id,
-        platform=normalize_platform(platform_id),
+        platform=normalize_match_platform(platform_id),
         game_creation_timestamp=match_dto.info.game_creation_timestamp,
         game_start_timestamp=match_dto.info.game_start_timestamp,
         game_start_timestamp_source="riot_game_start",

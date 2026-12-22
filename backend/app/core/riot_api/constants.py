@@ -175,6 +175,26 @@ def normalize_platform(platform: Platform | str) -> str:
     return Platform(value.strip().lower()).value
 
 
+# A game played before the 2025-01-08 merge keeps MATCH-V5 `platformId` PH2 or
+# TH2. Its players and matches now live on SG2, where revision `20261123_0037`
+# moved the stored rows too (LGA-114).
+RETIRED_PLATFORM_SUCCESSORS: Final[dict[str, Platform]] = {
+    "ph2": Platform.SG2,
+    "th2": Platform.SG2,
+}
+
+
+def normalize_match_platform(platform_id: str) -> str:
+    """Return the stored platform for a MATCH-V5 `platformId`.
+
+    `normalize_platform`, except that a retired shard maps to the platform
+    that absorbed it instead of being refused.
+    """
+    value = platform_id.strip().lower()
+    successor = RETIRED_PLATFORM_SUCCESSORS.get(value)
+    return successor.value if successor is not None else normalize_platform(value)
+
+
 # Keyed by the enum so a platform added above cannot silently miss its
 # route: test_riot_api_boundaries.py walks every Platform member through
 # `get_region_by_platform`.
