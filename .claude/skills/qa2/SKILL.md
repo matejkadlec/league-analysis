@@ -19,9 +19,13 @@ still open, the `finalize-pr` run that owns it makes the fix. A bare `qa2` with
 no batch waiting and deferred tickets on the list gets a question: which keys.
 
 While the _Visual review switch_ is `SUSPENDED`, steps 6 and 7 do not hand the
-revision back: after step 5, publish it (_Publication_) with the review of the
-revision deferred (_Visual review switch_, rules 2 and 3), and run
-[`finalize-pr`](../finalize-pr/SKILL.md).
+revision back. While a decision question from step 1 is open on any ticket of
+the batch, publish nothing: push the revision, ask him, and go on after his
+answer. Otherwise, after step 5, publish the whole batch (_Publication_): every
+ticket of it moves to PENDING CR, each visible change he did not explicitly pass
+gets its review deferred (_Visual review switch_, rules 2 and 3), the unrevised
+tickets included, and [`finalize-pr`](../finalize-pr/SKILL.md) follows. A batch
+that already has a pull request gets the new head there instead of a second one.
 
 1. **Find the batch** as `qa1` does: the one this session handed off, the keys,
    branch or pull request Matěj names, or the only batch waiting for a visual

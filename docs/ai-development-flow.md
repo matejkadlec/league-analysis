@@ -32,10 +32,10 @@ file and no milestone order.
 Visual review: SUSPENDED
 ```
 
-That line is the only switch for Matěj's visual review: `ON` or `SUSPENDED`.
-Matěj suspended the review on 2026-12-22 until he says otherwise, for every LGA
-ticket, the ones already open included. No other file states the current value;
-they say what each value means. Read it from `origin/master`, not from the
+That line is the only switch for Matěj's visual review: `ON` or `SUSPENDED`. The
+value holds until Matěj says otherwise, for every LGA ticket, the ones already
+open included. Nothing else, here or in another file, states the current value;
+the rules say what each value means. Read it from `origin/master`, not from the
 checkout, before every step it decides (selecting and claiming a batch, a
 handoff or publication, a merge):
 
@@ -1436,8 +1436,9 @@ happens in this order:
    `🖥️ Visual review passed`). While the review is `SUSPENDED`, each ticket with
    a visible change also gets its `🖥️ Visual QA deferred` comment and the
    `user-qa-later` label.
-7. Move the tickets to PENDING CR: from IN PROGRESS, or from PENDING USER QA for
-   a batch published by `qa1`.
+7. Move every ticket of the batch to PENDING CR: from IN PROGRESS, or from
+   PENDING USER QA for a batch published by `qa1`, or by a `qa2` while the
+   review is `SUSPENDED`.
 8. Hand off to Matěj with the [status overview](../CLAUDE.md#status-overview):
    the pull request number and URL, the head, and the checks under Verification.
    Ask him something only when the run needs his answer.

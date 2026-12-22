@@ -773,15 +773,21 @@ step expects. Skip it and say so in the report.
   block uses `git reset --keep origin/<branch>` and `git rev-parse --short HEAD`
   instead and the handoff names the head it prints
   (`docs/ai-development-flow.md`, "Launch commands", "A rewritten branch").
-- **Visual review passed again:** Matěj's `qa1` in this session records it and
-  moves the tickets to PENDING CR (the [`qa1`](../qa1/SKILL.md) skill); the run
-  then continues to the merge.
-- **Visual review failed:** his `qa2` with what is wrong, in this session,
-  follows the [`qa2`](../qa2/SKILL.md) skill on this branch: the tickets go to IN
-  PROGRESS, the fix is pushed once to the pull request, and they return to
-  PENDING USER QA with a new `🖥️ Visual review handoff`. This run reads no
-  top-level pull request comments for review answers, so the reconfirmation
-  handoff asks for `qa1` or `qa2` in the session, not a comment.
+- **Visual review passed again** (switch `ON`, a reconfirmation): Matěj's `qa1`
+  in this session records it and moves the tickets to PENDING CR (the
+  [`qa1`](../qa1/SKILL.md) skill); the run then continues to the merge.
+- **Changes to a deferred review** (switch `SUSPENDED`, or a ticket labelled
+  `user-qa-later`): his `qa2` with what is wrong while this pull request is open
+  is fixed on this branch and pushed once. The tickets stay in PENDING CR and
+  keep the label, each affected one gets a new `🖥️ Visual QA deferred` comment,
+  and nothing waits for his answer.
+- **Visual review failed** (switch `ON`, a reconfirmation): his `qa2` with what
+  is wrong, in this session, follows the [`qa2`](../qa2/SKILL.md) skill on this
+  branch: the tickets go to IN PROGRESS, the fix is pushed once to the pull
+  request, and they return to PENDING USER QA with a new
+  `🖥️ Visual review handoff`. This run reads no top-level pull request comments
+  for review answers, so the reconfirmation handoff asks for `qa1` or `qa2` in
+  the session, not a comment.
 - **After the merge:** move every ticket to DONE (from PENDING CR) with one
   comment: the pull request, the merge commit, the review and the checks it
   passed; a later comment adds the deploy result ("After the merge"). When the
