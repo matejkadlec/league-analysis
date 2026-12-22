@@ -10,14 +10,15 @@ Follow `CLAUDE.md` (which imports `AGENTS.md`) and read
 before publishing; this skill may not weaken either. _qa1: visual review
 passed_ there holds the rules.
 
-**Which review he answers.** A batch in PENDING USER QA takes the steps below,
-whatever the _Visual review switch_ says now: his `qa1` is his review. Tickets
-labelled `user-qa-later` were published while the review was `SUSPENDED`: for
-each one he names, record `🖥️ Visual review passed` (the merge commit or head he
-saw, his words), remove the label (send the other labels back), and stop.
-Nothing is published and no status moves. A bare `qa1` with no batch waiting and
-deferred tickets on the list (`project = LGA AND labels = "user-qa-later"`) gets
-a question: which keys, listing them. Never pass a ticket he did not name.
+**Which review he answers.** A batch in PENDING USER QA takes the steps below
+(one that already has a pull request, the last paragraph), whatever the _Visual
+review switch_ says now: his `qa1` is his review. Tickets labelled
+`user-qa-later` were published while the review was `SUSPENDED`: for each one he
+names, record `🖥️ Visual review passed` (the merge commit or head he saw, his
+words), remove the label (send the other labels back), and stop. Nothing is
+published and no status moves. A bare `qa1` with no batch waiting and deferred
+tickets on the list (`project = LGA AND labels = "user-qa-later"`) gets a
+question: which keys, listing them. Never pass a ticket he did not name.
 
 1. **Find the batch** Matěj passed: the one this session handed off, the ticket
    keys, branch or pull request he names, or the only batch waiting for a visual
@@ -28,7 +29,8 @@ a question: which keys, listing them. Never pass a ticket he did not name.
    answer it first, or to confirm that his `qa1` accepts the batch as it is;
    publish nothing before that. A ticket from before this flow whose comments
    name no branch is not guessed at: ask him which branch or pull request holds
-   it.
+   it. Then add a `🔒 Claim heartbeat` to every ticket of the batch, so no other
+   run takes it over.
 2. **Take the preserved branch:** `git fetch origin`, then reuse the worktree
    that holds it or create one from `origin/<branch>` (_Branches and
    worktrees_). Then bring the local branch up to `origin/<branch>` before
@@ -81,12 +83,14 @@ a question: which keys, listing them. Never pass a ticket he did not name.
    branch count as created by this session, so `finalize-pr` removes them after
    the merge.
 
-**A pull request that waits for a reconfirmation** (_Reconfirmation_, only while
-the visual review is `ON`): `qa1` publishes nothing new. It passes only the head
-Matěj reviewed, the one the latest `🖥️ Visual review handoff` names: when the
-pull request moved on since then and the new commits change what he sees (_QA
-classification_), it hands those back for another review instead. Otherwise it
-first rewrites the pull request description's
+**A pull request whose tickets still wait for a reconfirmation**
+(_Reconfirmation_) takes this paragraph instead of the steps, whatever the
+switch says: `qa1` publishes nothing new. It passes only the head Matěj
+reviewed, the one the latest `🖥️ Visual review handoff` names: when the pull
+request moved on since then and the new commits change what he sees (_QA
+classification_), it hands those back for another review instead (while the
+visual review is `SUSPENDED`, it passes the head he saw and defers the review of
+the rest). Otherwise it first rewrites the pull request description's
 `Visual review passed: reviewed <sha>, published <sha>` line to name that head
 (`gh api -X PATCH repos/matejkadlec/league-analysis/pulls/<n> -F body=@<file>`),
 the record that survives a failed Jira write, then records the

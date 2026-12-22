@@ -86,15 +86,22 @@ those sections:
 7. **Batches already waiting** in PENDING USER QA are published too: by the
    session that suspended the review, once the switch is on `master` and on top
    of its own batch, or by the next `flow1` run, which takes the oldest one as
-   its batch before selecting new work. Take over a batch without a pull request
-   by moving its tickets to IN PROGRESS (Jira refuses that move to a second
-   session, so a ticket no longer in PENDING USER QA is a peer's) with a
-   `🔒 Claim heartbeat` comment that says so. Then bring `master` in by merging,
-   run the gate, and follow rules 1 to 3 on the same branch. A batch with an
-   open decision question on its tickets stays where it is until Matěj answers,
-   and a local-only one waits for a local session. A batch whose pull request
-   waited for a reconfirmation returns to PENDING CR, and the `finalize-pr` run
-   that owns it goes on.
+   its batch before selecting new work. Suspending the review is Matěj's request
+   to finish those branches, so `CLAUDE.md`'s rule on another session's branch
+   allows it.
+   - **Free to take** is a batch without a pull request whose every ticket is
+     still in PENDING USER QA, with no open decision question (that one waits
+     for his answer) and no `🔒 Claim heartbeat` younger than six hours on any
+     ticket: a `qa1` or `qa2` session puts one there when it starts. A
+     local-only batch waits for a local session.
+   - **Take it** by moving its tickets to IN PROGRESS in key order, each with a
+     `🔒 Claim heartbeat` comment that says so. Jira refuses the move to a second
+     session: when the first ticket has already left PENDING USER QA, the batch
+     is a peer's, so leave it.
+   - **Finish it** on the same branch: bring `master` in by merging, run the
+     gate, and follow rules 1 to 3.
+   - A batch whose pull request waited for a reconfirmation returns to PENDING
+     CR, and the `finalize-pr` run that owns it goes on.
 
 **Turning it.** Only Matěj's explicit word changes the value. The session he
 tells changes that one line in a pull request of its own (`./test.sh -r`, then
@@ -665,7 +672,8 @@ Matěj's `qa1` passes the review and authorizes publishing the batch. The
    question that a `qa2` left on its tickets is answered (or he confirms the
    batch as it is) before anything is published. A ticket of the earlier flow
    whose comments name no branch is not guessed at: ask him which branch or pull
-   request holds it.
+   request holds it. Then add a `🔒 Claim heartbeat` to every ticket of the
+   batch, so no other run takes it over.
 2. **Take the branch:** `git fetch origin`, then reuse the worktree that holds
    it, or create one from `origin/<branch>`
    ([Branches and worktrees](#branches-and-worktrees)). Bring the local branch up
@@ -717,8 +725,8 @@ Matěj's `qa2` with what is wrong sends the batch back for a revision on the sam
 branch. The [`qa2` skill](../.claude/skills/qa2/SKILL.md) carries it out:
 
 1. **Find the batch** as for `qa1` (a deferred review included, which leaves
-   these steps), and move the affected tickets from PENDING USER QA to IN
-   PROGRESS.
+   these steps), its `🔒 Claim heartbeat` on every ticket included, and move the
+   affected tickets from PENDING USER QA to IN PROGRESS.
 2. **Take the same branch** (never a new one), in its worktree or a new one from
    `origin/<branch>`, brought up to `origin/<branch>` as for `qa1`. Read the
    tickets' comments for context the handoff did not repeat.

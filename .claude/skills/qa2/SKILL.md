@@ -1,6 +1,6 @@
 ---
 name: qa2
-description: Record Matěj's failed visual review of a batch in PENDING USER QA and revise the same branch for another review, without opening a pull request. For tickets labelled user-qa-later (a deferred review of merged work), delivers his changes as a new linked ticket instead. Only Visual batches use it. Use when the user says "qa2" or reports problems from a visual review.
+description: Record Matěj's failed visual review of a batch in PENDING USER QA and revise the same branch: while the visual review switch is ON, for another review and without opening a pull request; while it is SUSPENDED, published with the review of the revision deferred. For tickets labelled user-qa-later (a deferred review of merged work), delivers his changes as a new linked ticket instead. Only Visual batches use it. Use when the user says "qa2" or reports problems from a visual review.
 ---
 
 # qa2: changes required, revise
@@ -30,11 +30,12 @@ that already has a pull request gets the new head there instead of a second one.
 1. **Find the batch** as `qa1` does: the one this session handed off, the keys,
    branch or pull request Matěj names, or the only batch waiting for a visual
    review (its tickets in PENDING USER QA, with or without a pull request); with
-   several and no hint, ask which one. Read his feedback first: what changes the
-   plan or needs his decision goes back to him as a question in the response,
-   and its tickets stay in PENDING USER QA with the open question in a comment.
-   Then move only the tickets whose feedback this revision fixes from PENDING
-   USER QA to IN PROGRESS (the transition whose target is IN PROGRESS,
+   several and no hint, ask which one. Add a `🔒 Claim heartbeat` to every ticket
+   of the batch, so no other run takes it over. Read his feedback first: what
+   changes the plan or needs his decision goes back to him as a question in the
+   response, and its tickets stay in PENDING USER QA with the open question in a
+   comment. Then move only the tickets whose feedback this revision fixes from
+   PENDING USER QA to IN PROGRESS (the transition whose target is IN PROGRESS,
    _Transitions_).
 2. **Stay on the same branch:** no new branch and no replacement work. Reuse its
    worktree or create one from `origin/<branch>` after `git fetch origin`. Then
@@ -48,14 +49,15 @@ that already has a pull request gets the new head there instead of a second one.
    decision was set aside in step 1).
 4. **Check and commit:** the affected checks and the complete gate through the
    _Gate queue_ (_Implementation and verification_), then commit.
-5. **Push** the revision and read the remote head back. When `origin/master`
-   has to come in, merge it (`git merge origin/master`), never rebase: Matěj
-   reviewed this branch (`CLAUDE.md`, "Commits and pushes"). Open no pull request. A batch whose pull request waits for a
-   reconfirmation (_Reconfirmation_) gets the new head on that pull request, and
-   its `finalize-pr` run carries on (the new head gets its review pass). Such a
-   `qa2` belongs in the session whose `finalize-pr` run owns the pull request; in
-   any other session, ask Matěj first whether that run has stopped, as `qa1`
-   does.
+5. **Push** the revision and read the remote head back. When `origin/master` has
+   to come in, merge it (`git merge origin/master`), never rebase: Matěj
+   reviewed this branch (`CLAUDE.md`, "Commits and pushes"). Open no pull
+   request (while the visual review is `ON`). A batch whose pull request waits
+   for a reconfirmation (_Reconfirmation_) gets the new head on that pull
+   request, and its `finalize-pr` run carries on (the new head gets its review
+   pass). Such a `qa2` belongs in the session whose `finalize-pr` run owns the
+   pull request; in any other session, ask Matěj first whether that run has
+   stopped, as `qa1` does.
 6. **Record and move:** on each affected ticket, a new
    `🖥️ Visual review handoff` for the revision (what changed, the new head, a
    What to test limited to it), which makes the new head the one Matěj reviews

@@ -80,9 +80,9 @@ Agent delivery follows
 its commits, pushes, pull requests and Jira updates. While the visual review
 switch is `ON`, a change the owner should see is pushed for his visual review
 before any pull request opens. A published pull request is merged by
-`finalize-pr` once an independent review of its exact head is clean and every
-check is green; a pull request that adds an Alembic revision or changes the
-deploy path or production configuration waits for the owner's approval of that
-head before it merges. Outside such a run, do not merge or continue modifying a
-published pull request without an explicit request, and never bypass the
-`master` ruleset.
+`finalize-pr` once an independent review of its exact head is clean, every check
+is green and no hold of that document applies; a pull request that adds an
+Alembic revision or changes the deploy path or production configuration waits
+for the owner's approval of that head before it merges. Outside such a run, do
+not merge or continue modifying a published pull request without an explicit
+request, and never bypass the `master` ruleset.

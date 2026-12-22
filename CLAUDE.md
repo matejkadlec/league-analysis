@@ -25,7 +25,7 @@ The skills live in [`.claude/skills/`](.claude/skills/) and take the rules from
 | `flow1` [`cloud`\|`local`] | Takes a batch of active-sprint LGA tickets (NEXT first, then TO DO) and delivers it |
 | `flow2` [`cloud`\|`local`] | Turns Matěj's task description into LGA tickets and delivers them the same way |
 | `qa1` | Matěj passed a visual review: publish the batch and carry it to its merge; for a deferred review, record it |
-| `qa2` | Matěj asks for changes after a visual review: revise the same branch and hand it back; for a deferred review, deliver them as a new ticket |
+| `qa2` | Matěj asks for changes after a visual review: revise the same branch, then hand it back (switch `ON`) or publish it (`SUSPENDED`); for a deferred review, deliver them as a new ticket |
 | `finalize-pr <n>` | Independent review, fixes, merge, and the CI and deploy that follow |
 
 An AI-only batch ends in one ready pull request that `finalize-pr` merges. A

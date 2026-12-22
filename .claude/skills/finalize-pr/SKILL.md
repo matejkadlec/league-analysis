@@ -758,7 +758,8 @@ step expects. Skip it and say so in the report.
   `user-qa-later` (send its other labels back too), and name it in the
   description's `Visual review deferred` line. A ticket that waits in PENDING
   USER QA for a reconfirmation asked for before the suspension gets the same
-  comment and label and returns to PENDING CR.
+  comment and label and returns to PENDING CR, unless his `qa1` already passed
+  that head.
 - **Reconfirmation** (switch `ON`): when check 6 finds commits after the
   reviewed head that change what Matěj sees, move the tickets in PENDING CR back
   to PENDING USER QA (two moves: to IN PROGRESS, then to PENDING USER QA) with a
@@ -773,7 +774,7 @@ step expects. Skip it and say so in the report.
   block uses `git reset --keep origin/<branch>` and `git rev-parse --short HEAD`
   instead and the handoff names the head it prints
   (`docs/ai-development-flow.md`, "Launch commands", "A rewritten branch").
-- **Visual review passed again** (switch `ON`, a reconfirmation): Matěj's `qa1`
+- **Visual review passed again** (a reconfirmation still waiting): Matěj's `qa1`
   in this session records it and moves the tickets to PENDING CR (the
   [`qa1`](../qa1/SKILL.md) skill); the run then continues to the merge.
 - **Changes to a deferred review** (switch `SUSPENDED`, or a ticket labelled
