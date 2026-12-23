@@ -77,7 +77,7 @@ Three tiers decide what a field costs.
 | | LP change with its evidence | Tracked players only |
 | `core.match_timelines` | Per team: turrets, inhibitors, dragons, Rift Heralds, barons, Voidgrubs, Atakhan, other epic monsters | One row per participant; a match may have none |
 | | `objective_events` (JSONB): time, objective kind, kill or assist, lane, dragon subtype | Buildings and epic monsters only. An objective no player is credited with (a turret that falls to minions) is counted in the team totals but has no event |
-| `core.player_leagues` | Solo/Duo rank snapshots (tier, division, LP, wins, losses, time) | Tracked players, plus participants Matchmaking Analysis has looked up. Only the Solo/Duo entry is ever stored; no Flex snapshot exists |
+| `core.player_leagues` | Solo/Duo rank snapshots (tier, division, LP, wins, losses, time) | Tracked players, plus participants Matchmaking Analysis has looked up. Only the Solo/Duo entry is ever stored; no Flex snapshot exists. A row is written when the rank state changes, not at every look-up, so an unchanged rank has one old row |
 
 ### Tier B: fetched from Riot but discarded today
 
@@ -331,10 +331,17 @@ Rules that belong to the contract:
   for every participant, so any two opposing laners can be compared.
 - `rank` is the player's Solo/Duo rank in every queue, Ranked Flex included
   (pending owner confirmation, [D4a](#owner-decisions)): Solo/Duo snapshots are
-  the only ones stored. It uses the snapshot nearest the
-  match start, inside the same ±14 day window Matchmaking Analysis uses. No
-  snapshot in the window is `null`, never a guess. The interface labels the
-  badge as a Solo/Duo rank, so it is not read as a Flex rank in a Flex game.
+  the only ones stored, and the read filters `queue_type = 'RANKED_SOLO_5x5'`.
+  It uses the snapshot nearest the match start, inside the same ±14 day window
+  Matchmaking Analysis uses. No snapshot in the window is `null`, never a
+  guess. The interface labels the badge as a Solo/Duo rank, so it is not read
+  as a Flex rank in a Flex game.
+- A snapshot row exists per rank-state change, not per look-up, and the detail
+  has no live fallback. With the ±14 day window, a player whose Solo/Duo rank
+  has not changed for more than 14 days around the match therefore gets no
+  badge, although a stored rank exists. That hits players who mostly play
+  other queues. Whether an older unchanged snapshot may be shown is part of the
+  pending D4a question.
 - `division` is `null` for Master and above. The stored value there is `I`,
   which the response does not pass on.
 - The `laning` fields come from Riot's undocumented `challenges` object. LGA-30
@@ -549,9 +556,13 @@ one of these is a new owner decision, recorded here.
 only". The review of this document then found that only Solo/Duo snapshots are
 stored, which D4 did not consider. The contract's default is the player's
 Solo/Duo rank in every queue, labelled as such; the alternative is no badge
-outside Solo/Duo games. The owner has not chosen between them yet, and the
-approval above does not cover this point. Showing a Flex rank would need Flex
-snapshots first, which is a later decision.
+outside Solo/Duo games. The review also found that a snapshot is written only
+when the rank changes: with the ±14 day window, a rank that stayed the same for
+longer shows no badge. The alternative there is the latest snapshot before the
+match, however old, which is exact for tracked players (their rank is re-read
+on every sync) and can be outdated for everyone else. The owner has not chosen
+on either point yet, and the approval above does not cover them. Showing a Flex
+rank would need Flex snapshots first, which is a later decision.
 
 ## Guidance for the follow-on tickets
 
