@@ -1,13 +1,14 @@
 # Playstyle Card Model
 
-> **Status:** Proposed by LGA-33; **not yet approved by the owner.** Nothing
-> here changes current application behavior, and LGA-34 must not start until
-> the [approval record](#approval-record) is filled in.
+> **Status:** Owner-approved LGA-33 contract (2026-12-23). Nothing in this
+> document is implemented yet. The owner's decisions are recorded under
+> [Approval record](#approval-record).
 >
 > **Authority:** The audit of the legacy Playstyle Analysis model, the evidence
-> collected for its replacement, and the proposed version 2 model and card
-> contract for Player Overview. Once approved, this document is the contract
-> LGA-34 implements.
+> collected for its replacement, and the version 2 model and card contract for
+> Player Overview. It does not change runtime behavior by itself: LGA-34
+> implements it, and code and tests become the mechanical authority when that
+> ticket lands.
 
 ## Goal and boundaries
 
@@ -21,7 +22,7 @@ checked against data.
 - The model reads only what the application already stores for a match
   participant. It adds no Riot request and no ingestion job.
 - Every number in [Evidence](#evidence) was measured on the sample described
-  there. Where the sample cannot support a rule, the rule is not proposed.
+  there. Where the sample cannot support a rule, the model has no such rule.
 - Raw match data collected for the research is not in the repository; only
   aggregates are.
 
@@ -302,8 +303,8 @@ falls. Its tags are also the least lasting in the retest of Finding 8: 4 of 12
 are shown again in the other 50 games, against 34 of 68 over all signals. It is
 retained because it is the only signal for where a player stands in a fight, and
 Front Line and Back Line should be read as "picks and plays to stand in front"
-rather than as pure behaviour. Whether it stays is listed for the owner in the
-[approval record](#approval-record).
+rather than as pure behaviour. The owner decided to keep it ([approval
+record](#approval-record)).
 
 ### Finding 4: Some numbers are the result of the game
 
@@ -513,7 +514,7 @@ these players and the most played role for 72%. With a low minimum the field
 names a different champion than MAIN CHAMPION and changes its mind in the next
 window; with a high minimum it settles and mostly repeats MAIN CHAMPION.
 
-### Finding 8: What the proposed rule produces
+### Finding 8: What the rule produces
 
 The [rule](#which-tags-are-shown) applied to the 236 sampled players on their 25
 newest games, where fewer signals are eligible than in the model's 50-game
@@ -522,7 +523,7 @@ window:
 | Strength threshold | Tags per player (mean) | Median | 90th percentile | Most | Players with no tag | Players over six |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0.75 | 2.7 | 3.0 | 5 | 6 | 6% | 0% |
-| 1.0 (proposed) | 1.8 | 2.0 | 4 | 5 | 15% | 0% |
+| 1.0 (adopted) | 1.8 | 2.0 | 4 | 5 | 15% | 0% |
 | 1.25 | 1.1 | 1.0 | 3 | 5 | 39% | 0% |
 
 **Retest at the model's window.** The 40 long histories (at least 80 games; the
@@ -532,7 +533,7 @@ and on the 50 before them.
 | Strength threshold | Tags per player | Median | Most | No tag | Over six | Shown again in the other 50 games | Same side, under the threshold | Not eligible there | Other side of average | Strength still at least 0.5 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0.75 | 3.2 | 3.0 | 7 | 5% | 2% | 53% | 30% | 5% | 12% | 65% |
-| 1.0 (proposed) | 1.7 | 1.5 | 5 | 25% | 0% | 50% | 37% | 4% | 9% | 75% |
+| 1.0 (adopted) | 1.7 | 1.5 | 5 | 25% | 0% | 50% | 37% | 4% | 9% | 75% |
 | 1.25 | 1.0 | 1.0 | 5 | 45% | 0% | 45% | 40% | 5% | 10% | 75% |
 
 - **A tag describes the last 50 games, not the player for good.** 50% of the
@@ -602,7 +603,7 @@ the same card.
 
 | Rule | Value | Basis |
 | --- | --- | --- |
-| Queue | Ranked Solo/Duo (queue 420) | The only queue sampled. No rule is proposed for a queue that was not measured. |
+| Queue | Ranked Solo/Duo (queue 420) | The only queue sampled. No rule is made for a queue that was not measured. |
 | Skipped games | Remakes, games shorter than 10 minutes, games without one of the five positions | The reference values were built without them (4.1% of the sampled games). |
 | Window | The newest 50 remaining games that started in the last 180 days | The main role holds 71% of a player's games at the median. At 25 games (18 on the main role) 38 of the 49 signal-and-role cells are eligible, at 50 games (35) 47, at 100 games (71) 49. Fifty is where nearly every signal can be scored, and for an active player it is about a month of play (28 days at the median of the long histories). The 180-day limit keeps a returning player's old season out. |
 | Minimum | 20 games in the window | Below it the card shows [Not enough games](#card-display-contract). At 20 games (14 on the main role) 32 of the 49 cells are eligible; below that, fewer than half the catalog can be scored. |
@@ -640,7 +641,7 @@ strength    = reliability * mean_z / between_player_sd[r]
 
 Apart from the ±3 clip, nothing in the formula is chosen by hand. The two
 thresholds of the next section are the choices, and [Finding
-8](#finding-8-what-the-proposed-rule-produces) shows what each one costs.
+8](#finding-8-what-the-rule-produces) shows what each one costs.
 
 ### Signals and tags
 
@@ -718,9 +719,9 @@ at 0.75, 65% still have a strength of at least 0.5 in the other 50 games; at
 raising it further buys nothing and leaves 45% of players without a tag. The
 price of 1.0 is that 25% of the long-history players get no tag (15% of the
 25-game sample), against 5% at 0.75. With 40 players behind the retest, a
-difference of ten points is an indication, not a proof. If a card without tags
-is the greater harm, 0.75 ("more than about three in four") is the alternative,
-and it can be changed without touching anything else.
+difference of ten points is an indication, not a proof. The owner chose 1.0 over
+the alternative of 0.75 ("more than about three in four"). A later change of the
+threshold touches nothing else in the model and is a new model version.
 
 ### Top row
 
@@ -749,10 +750,10 @@ All four fields are computed on the same window as the tags.
   champion that qualifies, and for 75% of the others the field names the main
   champion again, with its record. For roles the pick repeats for 65% and is the
   main role for 75%.
-- **The alternative for the owner:** drop the two win-rate fields. The evidence
-  does not need them, and what a 50-game window does measure well about a
-  champion pool is its width (the number of champions played repeats between
-  windows at r = 0.88).
+- **Not chosen:** dropping the two win-rate fields. The evidence does not need
+  them, and the owner kept them under the literal label. What a 50-game window
+  does measure well about a champion pool is its width (the number of champions
+  played repeats between windows at r = 0.88), which a later version could show.
 
 <!-- GENERATED:END -->
 
@@ -855,8 +856,9 @@ checked against the same evidence as the tags.
 | **Recent-form trends** | "Am I getting better?" | Stored participant columns. | See verdict. | Recent Performance. | No new module. Ten games cannot separate a trend from noise for most signals ([Finding 5](#finding-5-most-numbers-need-many-games-and-some-never-repeat)); the existing card already covers the question. |
 | **Side preference** | "Do I win more on one side?" | Stored team side. | – | None. | No. The split does not repeat ([legacy inventory](#legacy-tag-inventory-and-verdicts)). |
 
-**Recommendation for LGA-34:** the Playstyle card only. Rank context is the
-module to consider next, as its own ticket.
+**Decision for LGA-34:** the Playstyle card only ([approval
+record](#approval-record)). Rank context is the module to consider next, as its
+own ticket.
 
 ## Limits and re-verification
 
@@ -893,15 +895,18 @@ module to consider next, as its own ticket.
 
 ## Approval record
 
-LGA-34 starts only after this table records the owner's decision on every row.
+The owner reviewed the evidence and the eight decisions below on 2026-12-23 and
+approved every recommendation (LGA-33). A later change to one of them is a new
+owner decision, recorded here, and a new model version where
+[Versioning](#versioning-and-stored-results) says so.
 
-| # | Decision | Recommendation | Owner's decision |
+| # | Decision | Approved | Not chosen |
 | --- | --- | --- | --- |
-| 1 | Tag catalog | Remove all 56 legacy tags, Potion Lover included; adopt the ten signals and twenty tags in [Signals and tags](#signals-and-tags). | Pending |
-| 2 | Damage Taken Share | Keep Front Line and Back Line although the signal is about half champion choice ([Finding 3](#finding-3-some-numbers-are-the-champion-not-the-player)). Alternative: drop it and ship nine signals. | Pending |
-| 3 | Selection rule | Tags are scored on main-role games against the same role and rank band; reliability at least 0.70, strength at least 1.0, at most six tags. Alternative: strength at least 0.75, about one more tag per player and fewer cards without a tag ([Which tags are shown](#which-tags-are-shown)). | Pending |
-| 4 | Games read | Ranked Solo/Duo only, the newest 50 games of the last 180 days, at least 20, and at least 8 on the main role for tags. | Pending |
-| 5 | Top row | `MAIN ROLE`, `MAIN CHAMPION`, `HIGHEST WR ROLE`, `HIGHEST WR CHAMPION` with a minimum of 10 games; no `BEST` wording. Alternative: drop the two win-rate fields ([Top row](#top-row)). | Pending |
-| 6 | Labels and tooltips | The copy in [Signals and tags](#signals-and-tags). Renaming a label does not change the model. | Pending |
-| 7 | Storage | Compute on read; store nothing; retire the legacy path in LGA-34. | Pending |
-| 8 | Further modules in LGA-34 | None. | Pending |
+| 1 | Tag catalog | Remove all 56 legacy tags, Potion Lover included; adopt the ten signals and twenty tags in [Signals and tags](#signals-and-tags). | Keeping Potion Lover as a novelty tag. |
+| 2 | Damage Taken Share | Keep Front Line and Back Line although the signal is about half champion choice ([Finding 3](#finding-3-some-numbers-are-the-champion-not-the-player)). | Dropping the signal and shipping nine. |
+| 3 | Selection rule | Tags are scored on main-role games against the same role and rank band; reliability at least 0.70, strength at least 1.0, at most six tags ([Which tags are shown](#which-tags-are-shown)). | Strength at least 0.75: about one more tag per player and fewer cards without a tag. |
+| 4 | Games read | Ranked Solo/Duo only, the newest 50 games of the last 180 days, at least 20, and at least 8 on the main role for tags. | – |
+| 5 | Top row | `MAIN ROLE`, `MAIN CHAMPION`, `HIGHEST WR ROLE`, `HIGHEST WR CHAMPION` with a minimum of 10 games; no `BEST` wording ([Top row](#top-row)). | Dropping the two win-rate fields. |
+| 6 | Labels and tooltips | The copy in [Signals and tags](#signals-and-tags). Renaming a label does not change the model. | – |
+| 7 | Storage | Compute on read; store nothing; retire the legacy path in LGA-34. | – |
+| 8 | Further modules in LGA-34 | None. | – |
