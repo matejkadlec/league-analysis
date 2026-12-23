@@ -164,8 +164,9 @@ repos:
         always_run: true
         pass_filenames: false
 
-      # Node, npm, Python, uv and PostgreSQL are each pinned in several files
-      # (local development, the gate container, the production images).
+      # Node, npm, Playwright, Python, uv and PostgreSQL are each pinned in
+      # several files (local development, the gate container, the production
+      # images).
       # always_run because the file that fell behind is the one not staged.
       - id: check-toolchain-pins
         name: Toolchain versions agree across local, gate and production
