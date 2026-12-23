@@ -15,7 +15,7 @@ from app.core.db_session import rollback_quietly
 from app.core.error_chains import is_database_error, iter_error_chain
 from app.core.riot_api.client import RiotAPIClient
 from app.core.riot_api.constants import Region
-from app.core.riot_api.errors import AuthenticationError, ForbiddenError, RateLimitError
+from app.core.riot_api.errors import AuthenticationError, RateLimitError
 from app.core.riot_api.models import MatchDTO, MatchListDTO, MatchTimelineDTO
 from app.features.jobs.maintenance import (
     RiotWriterMaintenanceActiveError,
@@ -79,12 +79,11 @@ def must_abort_writer_sync(error: Exception) -> bool:
     )
 
 
-# The Riot errors that must reach the owning job without per-match recovery:
-# an expired key or an exhausted rate budget ends the run, and the job layer
-# owns both signals. Every `except` on this seam spells only this tuple.
+# The Riot errors that end the run instead of one match: a rejected key and an
+# exhausted rate budget. Every `except` on this seam spells only this tuple.
+# `ForbiddenError` stays out: it refuses one request, such as a private match.
 RIOT_FATAL_ERRORS: tuple[type[Exception], ...] = (
     AuthenticationError,
-    ForbiddenError,
     RateLimitError,
 )
 

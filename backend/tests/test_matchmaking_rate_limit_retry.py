@@ -201,21 +201,30 @@ async def test_a_failed_optional_call_is_counted_not_passed_off_as_no_data(
     assert svc.optional_fetch_failures == 1
 
 
-@pytest.mark.parametrize(
-    "error",
-    [AuthenticationError("bad key"), ForbiddenError("no")],
-    ids=["authentication", "forbidden"],
-)
-async def test_a_credential_failure_always_escapes(
-    error: Exception, slept: list[float]
-) -> None:
+async def test_a_credential_failure_always_escapes(slept: list[float]) -> None:
     """Grinding the rest of the analysis against a rejected key helps nobody."""
     svc, _ = _service()
 
-    with pytest.raises(type(error)):
+    with pytest.raises(AuthenticationError):
         await svc._api_call_with_retries(
-            _raises(error), required=False, operation="probe"
+            _raises(AuthenticationError("bad key")), required=False, operation="probe"
         )
+
+
+async def test_an_optional_call_riot_refuses_is_counted_and_survived(
+    slept: list[float],
+) -> None:
+    """One player Riot will not answer for says nothing about the key."""
+    svc, _ = _service()
+
+    result = await svc._api_call_with_retries(
+        _raises(ForbiddenError("no", status_code=403)),
+        required=False,
+        operation="probe",
+    )
+
+    assert result is None
+    assert svc.optional_fetch_failures == 1
 
 
 async def test_a_required_call_reraises_even_an_ordinary_failure(

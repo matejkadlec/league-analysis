@@ -1,8 +1,8 @@
 """Riot credential rejections must surface the structured detail, not a 500.
 
-Development keys expire with a 403 (ForbiddenError), production revocations
-with a 401 (AuthenticationError). Both must map to the same structured
-RIOT_API_KEY_INVALID detail so the frontend can classify them.
+The client raises `AuthenticationError` for a rejected key, be it a 401 or a
+re-checked 403, and the frontend classifies the RIOT_API_KEY_INVALID detail. A
+403 about one lookup alone is a `ForbiddenError` and must not carry it.
 """
 
 from typing import cast
@@ -27,7 +27,7 @@ from route_helpers import loopback_request, undecorated
     "credential_error",
     [
         AuthenticationError("credential rejected", status_code=401),
-        ForbiddenError("access forbidden", status_code=403),
+        AuthenticationError("credential rejected", status_code=403),
     ],
     ids=["status-401", "status-403"],
 )
@@ -69,8 +69,13 @@ async def test_credential_rejection_maps_to_structured_detail(
             429,
             "Riot API rate limit reached",
         ),
+        (
+            ForbiddenError("Access forbidden", status_code=403),
+            502,
+            "Riot refused this player lookup",
+        ),
     ],
-    ids=["status-404", "status-429"],
+    ids=["status-404", "status-429", "status-403-with-a-live-key"],
 )
 async def test_riot_lookup_failures_keep_their_own_status(
     riot_error: Exception, expected_status: int, expected_detail: str

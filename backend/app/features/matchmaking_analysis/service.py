@@ -40,7 +40,6 @@ from app.core.riot_api.constants import (
 )
 from app.core.riot_api.errors import (
     AuthenticationError,
-    ForbiddenError,
     RiotAPIError,
 )
 from app.core.riot_api.models import LeagueEntryDTO, MatchDTO
@@ -601,7 +600,7 @@ class MatchmakingAnalysisService(RateLimitRetryMixin):
     @staticmethod
     def _safe_failure_details(error: Exception) -> tuple[MatchmakingErrorCode, str]:
         """Map internal failures to stable, non-technical client messages."""
-        if isinstance(error, (AuthenticationError, ForbiddenError)):
+        if isinstance(error, AuthenticationError):
             return (
                 "RIOT_API_KEY_INVALID",
                 "The Riot API key is invalid or expired. Please update it and try "

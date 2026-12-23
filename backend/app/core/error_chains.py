@@ -9,11 +9,7 @@ from collections.abc import Iterator
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.riot_api.errors import (
-    AuthenticationError,
-    ForbiddenError,
-    PuuidDecryptionError,
-)
+from app.core.riot_api.errors import AuthenticationError, PuuidDecryptionError
 
 
 def iter_error_chain(error: Exception) -> Iterator[Exception]:
@@ -40,10 +36,14 @@ def diagnostic_error(error: Exception) -> Exception:
 
 
 def is_riot_api_key_error(error: Exception) -> bool:
-    """Return whether Riot rejected or cannot obtain the configured API key."""
+    """Return whether Riot rejected or cannot obtain the configured API key.
+
+    A bare `ForbiddenError` is not one: the client turns a 403 that is about
+    the key into `AuthenticationError` before it raises.
+    """
     return any(
-        isinstance(item, (AuthenticationError, ForbiddenError))
-        or getattr(item, "status_code", None) in (401, 403)
+        isinstance(item, AuthenticationError)
+        or getattr(item, "status_code", None) == 401
         for item in iter_error_chain(error)
     )
 

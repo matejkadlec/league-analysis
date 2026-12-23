@@ -370,7 +370,7 @@ async def test_analysis_failure_keeps_a_safe_terminal_diagnostic(
     "error",
     [
         AuthenticationError("provider detail", status_code=401),
-        ForbiddenError("provider detail", status_code=403),
+        AuthenticationError("provider detail", status_code=403),
     ],
 )
 def test_invalid_key_failure_keeps_the_shared_banner_signal(error: Exception) -> None:
@@ -384,11 +384,21 @@ def test_invalid_key_failure_keeps_the_shared_banner_signal(error: Exception) ->
     assert "provider detail" not in message
 
 
+def test_a_refused_request_does_not_raise_the_key_banner() -> None:
+    """The client only raises this one when the key itself is not at fault."""
+    code, message = MatchmakingAnalysisService._safe_failure_details(
+        ForbiddenError("provider detail", status_code=403)
+    )
+
+    assert code == "riot_service_error"
+    assert "provider detail" not in message
+
+
 async def test_optional_fetch_does_not_swallow_invalid_key_failure() -> None:
-    """Any rejected Riot call terminates the run even outside the required spine."""
+    """A rejected key terminates the run even outside the required spine."""
     riot_client = SimpleNamespace(
         get_match_list_by_puuid=AsyncMock(
-            side_effect=ForbiddenError("provider detail", status_code=403)
+            side_effect=AuthenticationError("provider detail", status_code=403)
         )
     )
     service = MatchmakingAnalysisService(
@@ -398,7 +408,7 @@ async def test_optional_fetch_does_not_swallow_invalid_key_failure() -> None:
     )
     service._region = Region.EUROPE
 
-    with pytest.raises(ForbiddenError):
+    with pytest.raises(AuthenticationError):
         await service._api_fetch_match_ids(_PUUID)
 
 

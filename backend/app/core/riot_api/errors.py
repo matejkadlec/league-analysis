@@ -42,7 +42,11 @@ class RateLimitError(RiotAPIError):
 
 
 class AuthenticationError(RiotAPIError):
-    """Authentication error (401) - invalid or expired API key."""
+    """Riot rejects the API key itself, or there is no key to send.
+
+    A 401, or a 403 the client re-checked: the route every key may call was
+    refused too. The only error that says anything about the credential.
+    """
 
     pass
 
@@ -57,7 +61,11 @@ RIOT_API_KEY_INVALID_DETAIL = {
 
 
 class ForbiddenError(RiotAPIError):
-    """Forbidden error (403) - insufficient permissions."""
+    """Riot refuses this one request (403); the key is not known to be bad.
+
+    A route the key is not entitled to, a wrong host, a private match. It fails
+    its own request like any provider error and never the credential.
+    """
 
     pass
 

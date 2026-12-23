@@ -543,12 +543,13 @@ def test_job_response_carries_the_resolved_interval() -> None:
     "error",
     [
         AuthenticationError("expired", status_code=401),
-        ForbiddenError("expired", status_code=403),
+        AuthenticationError("expired", status_code=403),
     ],
 )
 def test_riot_key_rejections_use_typed_status_classification(error: Exception) -> None:
     assert is_riot_api_key_error(error)
     assert not is_riot_api_key_error(RuntimeError("unrelated 401 text"))
+    assert not is_riot_api_key_error(ForbiddenError("one route", status_code=403))
 
 
 def test_riot_maintenance_mode_blocks_only_regular_writer_jobs() -> None:
@@ -890,7 +891,7 @@ async def test_regular_writers_fail_when_riot_rejects_the_api_key(
 ) -> None:
     kwargs = await _run_job_with_recorded_error(
         job_class(7),
-        ForbiddenError("expired", status_code=403),
+        AuthenticationError("expired", status_code=403),
         is_api_key_error=True,
     )
 

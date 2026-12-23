@@ -170,10 +170,16 @@ async def discover_player(
         raise HTTPException(
             status_code=429, detail="Riot API rate limit reached"
         ) from error
-    except (AuthenticationError, ForbiddenError) as error:
+    except AuthenticationError as error:
         raise HTTPException(
             status_code=503,
             detail=RIOT_API_KEY_INVALID_DETAIL,
+        ) from error
+    except ForbiddenError as error:
+        # Riot refuses this lookup but accepts the key, so the key banner
+        # must not follow from it.
+        raise HTTPException(
+            status_code=502, detail="Riot refused this player lookup"
         ) from error
     except PlayerNotFoundError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error

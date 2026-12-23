@@ -14,7 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ServiceException
 from app.core.riot_api.client import RiotAPIClient
 from app.core.riot_api.constants import PRODUCT_SUPPORTED_QUEUE_IDS, Region
-from app.core.riot_api.errors import AuthenticationError, RateLimitError
+from app.core.riot_api.errors import (
+    AuthenticationError,
+    ForbiddenError,
+    RateLimitError,
+)
 from app.core.riot_api.models import LeagueEntryDTO, MatchTimelineDTO
 from app.features.jobs.base import BaseJob, JobStopSignal, RateLimitSignal
 from app.features.jobs.implementations import match_fetcher as match_fetcher_module
@@ -89,6 +93,14 @@ class _CapturingQueueSyncClient(_QueueSyncClient):
     async def get_match_list_by_puuid(self, **kwargs: object) -> SimpleNamespace:
         self.id_page_calls.append(kwargs)
         return SimpleNamespace(match_ids=["EUN1_123"])
+
+
+class _PrivateMatchClient(_QueueSyncClient):
+    """`_QueueSyncClient` whose one match Riot refuses, as it does a private one."""
+
+    @override
+    async def get_match(self, _match_id: str, **_kwargs: object) -> SimpleNamespace:
+        raise ForbiddenError("Access forbidden", status_code=403)
 
 
 class _NoopJob(BaseJob):
@@ -184,6 +196,32 @@ async def test_queue_sync_records_recoverable_match_failure_with_safe_context() 
     assert stored == 0
     assert failures[0][0] == "match synchronization"
     assert failures[0][2] == {"queue_id": 420, "match_id": "EUN1_123"}
+
+
+async def test_a_refused_mayhem_match_is_a_warning_and_not_a_dead_key() -> None:
+    """Riot answers 403 for a private Mayhem match while the key works (LGA-121).
+
+    The queue stays in the allowlist, so one such match would otherwise end
+    every run and send the admin off to replace a good key.
+    """
+    service = MatchService(cast(AsyncSession, _QueueSyncSession()))
+    service._reprocess_match = AsyncMock()
+    job = _NoopJob(7)
+
+    stored = await service.sync_matches_for_player(
+        riot_client=cast(RiotAPIClient, _PrivateMatchClient("16.15.1")),
+        player=_player("test-puuid"),
+        on_failure=lambda operation, error, context: job.record_error(
+            error, operation=operation, context=context
+        ),
+    )
+
+    assert stored == 0
+    assert 2400 in {
+        error["context"]["queue_id"] for error in job.execution_log["errors"]
+    }
+    assert len(job.execution_log["errors"]) == len(PRODUCT_SUPPORTED_QUEUE_IDS)
+    assert job.has_api_key_error() is False
 
 
 async def test_match_sync_propagates_rate_limit_to_the_job_layer() -> None:
@@ -450,6 +488,39 @@ def test_job_diagnostics_retain_wrapped_validation_fields() -> None:
         "error_type": "ValidationError",
         "validation_fields": ["queueType"],
     }
+
+
+async def test_one_forbidden_league_read_does_not_end_the_run_as_a_key_failure() -> (
+    None
+):
+    """Riot refusing one player's league entries leaves the rest of the run alone."""
+    job = MatchFetcherJob(job_config_id=7)
+    db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock(), refresh=AsyncMock())
+    player = _player()
+
+    await job._process_player(
+        db=cast(AsyncSession, db),
+        player=player,
+        player_service=cast(
+            PlayerService,
+            SimpleNamespace(
+                get_player_league=AsyncMock(return_value=None),
+                update_player_league=AsyncMock(
+                    side_effect=ForbiddenError("Access forbidden", status_code=403)
+                ),
+            ),
+        ),
+        match_service=cast(
+            MatchService,
+            SimpleNamespace(sync_matches_for_player=AsyncMock(return_value=0)),
+        ),
+        riot_client=cast(RiotAPIClient, object()),
+    )
+
+    assert job.has_errors()
+    assert job.has_api_key_error() is False
+    assert player.match_synced_at is not None
+    assert player.league_synced_at is None
 
 
 async def test_player_error_handler_asks_the_loop_to_stop_on_an_api_key_error() -> None:
