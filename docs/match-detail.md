@@ -1,8 +1,9 @@
 # Extended Match Detail: Contract and UX (LGA-29)
 
-> **Status:** Owner-approved LGA-29 contract (2026-12-23). Nothing in this
-> document is implemented yet. The owner's choices are recorded under
-> [Owner decisions](#owner-decisions).
+> **Status:** Owner-approved LGA-29 contract (2026-12-23), except one point that
+> waits for the owner's confirmation: the rank badge outside Solo/Duo games
+> (D4a). Nothing in this document is implemented yet. The owner's choices are
+> recorded under [Owner decisions](#owner-decisions).
 >
 > **Authority:** This document is the first-release contract for the expandable
 > match detail. It does not change runtime behavior by itself: LGA-30 owns the
@@ -62,10 +63,10 @@ Three tiers decide what a field costs.
 | `core.match_participants` | Riot ID, profile icon, summoner level, team, position | Position is NULL in ARAM |
 | | Champion, level, transform | |
 | | Win, remake | |
-| | Kills, deaths, assists, KDA, kill participation, solo kills, largest multi-kill, largest killing spree, first blood, first tower, time spent dead | |
+| | Kills, deaths, assists, KDA, kill participation, solo kills, largest multi-kill, largest killing spree, first blood, first tower, time spent dead | Kill participation, solo kills, share of team damage, gold per minute and vision score per minute are copied from Riot's `challenges`; a missing key is stored as `0`, not NULL |
 | | Damage to champions (total, physical, magic, true), share of team damage, damage to objectives and turrets | |
 | | Damage taken (total, physical, magic, true), self-mitigated damage | |
-| | Healing (total, self), shielding on teammates | |
+| | Healing (all healing, healing on teammates), shielding on teammates | The column names mislead: `total_self_healing` holds Riot's `totalHeal` (all healing the champion did), `total_healing` holds `totalHealsOnTeammates`. No self-healing figure is stored |
 | | Vision score and per minute, wards placed and killed, control wards placed and bought | |
 | | Lane minions, neutral minions, gold earned and spent, gold per minute | |
 | | Final items (six slots), trinket, role-bound item, counts of items and consumables bought | Final inventory only, no order |
@@ -228,8 +229,8 @@ type ParticipantDetail = {
     self_mitigated: number;
   };
   support: {
-    total_healing: number;
-    self_healing: number;
+    total_healing: number;           // Riot totalHeal
+    healing_on_teammates: number;    // Riot totalHealsOnTeammates
     shielding_on_teammates: number;
   };
   vision: {
@@ -328,8 +329,9 @@ Rules that belong to the contract:
   says that some objectives have no recorded time.
 - `lane_opponent_participant_id` uses the same rule as the list's lane opponent,
   for every participant, so any two opposing laners can be compared.
-- `rank` is the player's Solo/Duo rank in every queue, Ranked Flex included:
-  Solo/Duo snapshots are the only ones stored. It uses the snapshot nearest the
+- `rank` is the player's Solo/Duo rank in every queue, Ranked Flex included
+  (pending owner confirmation, [D4a](#owner-decisions)): Solo/Duo snapshots are
+  the only ones stored. It uses the snapshot nearest the
   match start, inside the same ±14 day window Matchmaking Analysis uses. No
   snapshot in the window is `null`, never a guess. The interface labels the
   badge as a Solo/Duo rank, so it is not read as a Flex rank in a Flex game.
@@ -339,6 +341,15 @@ Rules that belong to the contract:
   checks each one against stored matches before exposing it, and drops any field
   whose values cannot be explained. Riot's "laning phase gold/XP advantage"
   keys are excluded for that reason.
+- `support.total_healing` is read from the column `total_self_healing` and
+  `support.healing_on_teammates` from the column `total_healing`: the response
+  names say what Riot sent, not what the columns are called.
+- `combat.kill_participation`, `combat.solo_kills`,
+  `damage.team_damage_percentage`, `vision.score_per_minute` and
+  `economy.gold_per_minute` are `null` when the participant's `advanced_stats`
+  is NULL, empty or lacks the Riot key (`killParticipation`, `soloKills`,
+  `teamDamagePercentage`, `visionScorePerMinute`, `goldPerMinute`). Their typed
+  columns cannot tell: ingestion stores `0` for a missing key.
 - Numbers are raw values. Formatting (thousands, percentages, durations) is the
   interface's job.
 - A change that removes or re-types a field raises `contract_version`. Adding an
@@ -365,7 +376,7 @@ neither an icon nor a guessed name, so a new patch never shows a wrong label.
 | Ranked Flex, Swiftplay and Normal Draft | As Ranked Solo/Duo. A rank badge shows the Solo/Duo snapshot when one is stored, labelled as a Solo/Duo rank |
 | Objective list shorter than the totals | The totals stay as they are, the list shows what it has, and a line under it says that some objectives have no recorded time (`objective_list_incomplete`) |
 | Runes missing or not parseable | `runes` is `null`: the Scoreboard shows empty rune slots and Builds says the rune page is unavailable for that player |
-| Advanced stats missing | `laning` is `null` and the nullable per-minute and percentage values are `null`. They render as a dash, never as zero |
+| Advanced stats missing, or missing a key | `laning` is `null`, and each of the five values copied from Riot's `challenges` is `null` when its key is absent (decided from `advanced_stats`, since the columns hold `0`). They render as a dash, never as zero |
 | Legacy start time | The date shows as usual. `legacy_start_time` is available for a tooltip; no banner |
 | Objective kinds the interface does not know, Atakhan on patches without it | A generic "Epic monster" or "Structure" label. A raw Riot string is never shown |
 | Unknown item, rune or spell ID | Neutral placeholder (see above) |
@@ -534,10 +545,13 @@ one of these is a new owner decision, recorded here.
 | D6 | Performance score or MVP badge | None | A simple, clearly labelled heuristic |
 | D7 | Phone layout | Player cards, no sideways scrolling | A horizontally scrolling table |
 
-D4 was approved as "stored snapshots only". The review of this document then
-found that only Solo/Duo snapshots are stored, so the badge is the player's
-Solo/Duo rank in every queue and is labelled as such. Showing a Flex rank would
-need Flex snapshots first, which is a later decision.
+**Pending owner confirmation (D4a).** D4 was approved as "stored snapshots
+only". The review of this document then found that only Solo/Duo snapshots are
+stored, which D4 did not consider. The contract's default is the player's
+Solo/Duo rank in every queue, labelled as such; the alternative is no badge
+outside Solo/Duo games. The owner has not chosen between them yet, and the
+approval above does not cover this point. Showing a Flex rank would need Flex
+snapshots first, which is a later decision.
 
 ## Guidance for the follow-on tickets
 
@@ -548,6 +562,9 @@ need Flex snapshots first, which is a later decision.
 - Build the response from typed projections. Never pass `runes` or
   `advanced_stats` through.
 - Verify each `laning` field against stored matches before exposing it.
+- Test the `null` rule for the five `challenges` values with a row built by the
+  real ingestion from an empty `challenges` object, not with hand-set NULL
+  columns.
 - Measure the payload and the endpoint's time on real rows and record both.
 - Trim the list endpoint's participant loading to the columns it uses.
 - Add the `ETag` handling and cover `404`, partial participants, a missing
