@@ -314,6 +314,23 @@ describe("the one button that does five different things", () => {
     expect(call.variant).toBe("warning");
   });
 
+  it("refreshes the card after a refused trigger", async () => {
+    // The press was only possible because the card did not know about the run.
+    // Until it does, it offers the same refused trigger instead of "Resume".
+    validatedPost.mockResolvedValue({
+      success: true,
+      data: { success: false, message: "already running", execution_id: null },
+    });
+    const { result, queryClient } = renderControls();
+    queryClient.setQueryData(["jobs"], [JOB]);
+
+    act(() => result.current.handleMainAction());
+
+    await waitFor(() =>
+      expect(queryClient.getQueryState(["jobs"])?.isInvalidated).toBe(true),
+    );
+  });
+
   it("does not report a job as paused when nothing is running", async () => {
     // `is_paused` on a job with no run in flight describes the schedule, not
     // a run. Reading it alone turns the main button into "Resume" for a job
@@ -364,6 +381,19 @@ describe("the manually triggered run's finishing notice", () => {
       ([call]) => call as { title: string; variant: string },
     );
   }
+
+  it("a refused trigger stops the waiting state", async () => {
+    // The server queued nothing, so there is no run of this press to wait for:
+    // the next manual run in the list is somebody else's.
+    validatedPost.mockResolvedValue({
+      success: true,
+      data: { success: false, message: "already running", execution_id: null },
+    });
+
+    const toasts = await triggerThenReport([execution({ id: 100 })]);
+
+    expect(toasts).toEqual([]);
+  });
 
   it.each(["PENDING", "RUNNING", "PAUSED"] as const)(
     "stays quiet while the run is still %s",

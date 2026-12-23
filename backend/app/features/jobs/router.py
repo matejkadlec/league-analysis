@@ -205,7 +205,7 @@ async def trigger_job(
     """
     Manually trigger a job execution, bypassing the normal schedule.
 
-    An already-running job is refused with HTTP 200 and success=False -- the
+    A running or paused job is refused with HTTP 200 and success=False -- the
     contract `use-job-card-controls.ts` reads as refusal, not transport error.
 
     Raises:
@@ -222,20 +222,11 @@ async def trigger_job(
             detail=f"Job '{job.name}' is not active and cannot be triggered",
         )
 
-    # If a test run is active (non-suspended), stop it so the real run
-    # can proceed.
-    test_runtime_key = runtime_control_key(job.id, test_run=True)
-    if is_runtime_job_running(test_runtime_key):
-        request_job_stop(test_runtime_key, force=True)
-        logger.info(
-            "Stopped test run to allow regular trigger",
-            job_id=job_id,
-            admin_user_id=current_user.id,
-        )
-
-    # Check if job is already running (prevent concurrent runs)
-    is_running = await job_service.is_job_running(job.job_type)
-    if is_running:
+    # Refuse what `BaseJob.run` would only discard without a trace. The registry
+    # is read last, so no `await` separates it from the start below.
+    if await job_service.is_job_running(job.job_type) or is_runtime_job_running(
+        runtime_control_key(job.id)
+    ):
         logger.info(
             "Job already running, skipping trigger",
             job_id=job_id,
@@ -245,8 +236,22 @@ async def trigger_job(
         )
         return JobTriggerResponse(
             success=False,
-            message=f"Job '{job.name}' is already running. Please wait for it to complete.",
+            message=(
+                f"Job '{job.name}' is already running. Wait for it to complete, "
+                "or resume or stop it if it is paused."
+            ),
             execution_id=None,
+        )
+
+    # If a test run is active (non-suspended), stop it so the real run
+    # can proceed.
+    test_runtime_key = runtime_control_key(job.id, test_run=True)
+    if is_runtime_job_running(test_runtime_key):
+        request_job_stop(test_runtime_key, force=True)
+        logger.info(
+            "Stopped test run to allow regular trigger",
+            job_id=job_id,
+            admin_user_id=current_user.id,
         )
 
     # The literal "user" is a frontend contract: the jobs UI compares

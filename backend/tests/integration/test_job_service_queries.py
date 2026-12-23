@@ -192,7 +192,7 @@ async def test_the_orphan_sweep_persists_the_rows_it_failed(
 async def test_a_job_whose_last_run_finished_is_not_reported_as_running(
     database_session: AsyncSession,
 ) -> None:
-    """`is_job_running` gates the player-sync trigger; a stuck True blocks it."""
+    """`is_job_running` gates the manual trigger; a stuck True blocks it."""
     configuration = await _stored_configuration(database_session, name="fetcher")
     await _stored_execution(
         database_session,
@@ -206,6 +206,43 @@ async def test_a_job_whose_last_run_finished_is_not_reported_as_running(
 
     assert await service.is_job_running(JobType.MATCH_FETCHER) is False
     assert await service.is_job_running(JobType.PLAYER_UPDATER) is False
+
+
+async def test_a_paused_run_counts_for_the_trigger_guard(
+    database_session: AsyncSession,
+) -> None:
+    """Pausing keeps the run and its job; only its status leaves RUNNING."""
+    configuration = await _stored_configuration(database_session, name="fetcher")
+    await _stored_execution(
+        database_session,
+        configuration,
+        status=JobStatus.PAUSED,
+        execution_type=ExecutionType.REGULAR,
+        started_at=NOW,
+    )
+
+    service = JobService(database_session)
+
+    assert await service.is_job_running(JobType.MATCH_FETCHER) is True
+
+
+@pytest.mark.parametrize("status", [JobStatus.RUNNING, JobStatus.PAUSED])
+async def test_an_active_test_run_does_not_hold_the_trigger_guard(
+    database_session: AsyncSession, status: JobStatus
+) -> None:
+    """A manual trigger stops a test run, so the guard must let it through."""
+    configuration = await _stored_configuration(database_session, name="fetcher")
+    await _stored_execution(
+        database_session,
+        configuration,
+        status=status,
+        execution_type=ExecutionType.TEST,
+        started_at=NOW,
+    )
+
+    service = JobService(database_session)
+
+    assert await service.is_job_running(JobType.MATCH_FETCHER) is False
 
 
 async def test_a_running_job_of_another_type_does_not_count_as_this_one(

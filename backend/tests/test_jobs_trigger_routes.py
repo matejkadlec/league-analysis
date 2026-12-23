@@ -140,6 +140,47 @@ async def test_a_job_already_running_is_refused_without_queueing_a_second_run() 
     assert STARTED_TASKS == []
 
 
+async def test_a_paused_job_is_refused_like_a_running_one() -> None:
+    """A paused run holds its runtime key, so a queued second would just vanish.
+
+    `BaseJob.run` drops a run whose key is taken, and the answer used to be
+    `success=True` for a run that never existed.
+    """
+    key = control_module.runtime_control_key(JOB_ID)
+    control_module.claim_runtime_control(key, None)
+    control_module.set_runtime_job_paused(key, True)
+
+    response = await trigger_job(JOB_ID, _service(_job()), _admin_user())
+
+    assert response.success is False
+    assert "paused" in response.message
+    assert STARTED_TASKS == []
+
+
+@pytest.mark.parametrize("job_running", [True, False])
+async def test_only_an_accepted_trigger_stops_the_active_test_run(
+    monkeypatch: pytest.MonkeyPatch, job_running: bool
+) -> None:
+    """A refusal starts nothing, so it must not end the test run either."""
+
+    def build_job(
+        job: JobConfigurationResponse, triggered_by: str = "system"
+    ) -> _RecordedJob:
+        return _RecordedJob(job.id, triggered_by)
+
+    monkeypatch.setattr(router_module, "_create_job_instance", build_job)
+    test_key = control_module.runtime_control_key(JOB_ID, test_run=True)
+    control_module.claim_runtime_control(test_key, None)
+
+    response = await trigger_job(
+        JOB_ID, _service(_job(), job_running=job_running), _admin_user()
+    )
+
+    assert response.success is not job_running
+    snapshot = control_module.get_runtime_control_snapshot(test_key)
+    assert snapshot["stop_requested"] is not job_running
+
+
 async def test_a_manual_run_is_recorded_as_triggered_by_the_user(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

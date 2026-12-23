@@ -19,7 +19,14 @@ from .maintenance import (
     lock_riot_writer_tables,
     preserve_riot_writer_maintenance_mode,
 )
-from .models import ExecutionType, JobConfiguration, JobExecution, JobStatus, JobType
+from .models import (
+    ACTIVE_EXECUTION_STATUSES,
+    ExecutionType,
+    JobConfiguration,
+    JobExecution,
+    JobStatus,
+    JobType,
+)
 from .schemas import (
     JobConfigurationResponse,
     JobConfigurationUpdate,
@@ -368,19 +375,23 @@ class JobService:
         return result.scalar() or 0
 
     async def is_job_running(self, job_type: JobType) -> bool:
-        """Check if a job of the given type is currently running.
+        """Check if a regular run of the given type is in progress.
+
+        A paused run still holds its job, so it counts. A test run does not:
+        a regular trigger stops it and goes ahead.
 
         Args:
             job_type: The type of job to check.
 
         Returns:
-            True if a job of this type is running, False otherwise.
+            True if a regular run of this type is running or paused.
         """
         query = (
             select(func.count())
             .select_from(JobExecution)
             .join(JobConfiguration, JobExecution.job_config_id == JobConfiguration.id)
-            .where(JobExecution.status == JobStatus.RUNNING)
+            .where(JobExecution.status.in_(ACTIVE_EXECUTION_STATUSES))
+            .where(JobExecution.execution_type == ExecutionType.REGULAR)
             .where(JobConfiguration.job_type == job_type)
         )
 

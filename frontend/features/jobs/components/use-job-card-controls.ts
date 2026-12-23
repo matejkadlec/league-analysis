@@ -125,9 +125,11 @@ export function useJobCardControls(
         toast({
           title: `${job.name} is already running`,
           description:
-            "Wait for the current run to finish before trying again.",
+            "Wait for the current run to finish, or resume or stop it if it is paused.",
           variant: "warning",
         });
+        // The card offered a trigger the server refused, so its flags are old.
+        refreshJobsData();
       }
     },
     onError: () => {
