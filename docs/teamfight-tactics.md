@@ -320,7 +320,7 @@ no gameplay write from a test run ([`jobs.md`](jobs.md)).
 | Schedule | One hour by default, like the Match Fetcher, and offset from it |
 | Concurrency | Each job owns its client, and clients do not share rate windows ([`riot-api.md`](riot-api.md#3-rate-limiting)). A TFT run next to a League run can meet `429`; the client's existing `Retry-After` handling absorbs it. If measured `429`s matter, the fix is sequencing the jobs, not a limiter change |
 | Player update | The Update control on the TFT page runs the TFT fetcher and then the Player Updater for that one PUUID, through the existing `jobs.player_sync_runs` run with a scope; League's Update stays as it is. One active run per PUUID remains the rule, with the same status codes |
-| Couplings to change together | The native enum `jobs.job_type_enum` (a revision), the job registries, the maintenance lists `RIOT_WRITER_JOB_TYPES` and `RIOT_WRITER_TABLES`, the cleanse command's table list, and the frontend's job-type enum, which rejects an unknown type and would break the Jobs page |
+| Couplings to change together | The native enum `jobs.job_type_enum` (rebuilt by a revision, see [Migration strategy](#migration-strategy)), the job registries, the maintenance lists `RIOT_WRITER_JOB_TYPES` and `RIOT_WRITER_TABLES`, the cleanse command's table list, and the frontend's job-type enum, which rejects an unknown type and would break the Jobs page |
 
 ## Database
 
@@ -379,15 +379,28 @@ Decisions inside the tables:
 
 ### Migration strategy
 
-- Two reviewed revisions, applied through `backend/scripts/migrate.py`, each
-  updating `backend/alembic/expected-head.txt`: first the enum value
-  (PostgreSQL cannot use a new enum value in the transaction that adds it),
-  then `CREATE SCHEMA tft`, the tables, the `scope` column on
-  `jobs.player_sync_runs` and the job's configuration row.
-- Purely additive: no existing table is rewritten and no stored row changes, so
-  a deployed revision cannot fail on production data. The downgrade drops the
-  additions and refuses while `tft` tables hold rows, as the ME1 downgrade does
-  for its data; the enum value stays, because PostgreSQL cannot remove one.
+- **One transaction.** `backend/scripts/migrate.py` applies every pending
+  revision on one connection and commits once, so a failed migration leaves
+  the schema where it was. `ALTER TYPE ... ADD VALUE` therefore cannot add the
+  job type: PostgreSQL refuses a new enum value in the transaction that added
+  it ("unsafe use of new value", checked on PostgreSQL 18), and the job's
+  configuration row needs it in that same transaction, however the work is
+  split into revisions.
+- **The job type is added by rebuilding `jobs.job_type_enum`,** as revision
+  `20260816_0013` did to narrow it: rename the type aside, create it with the
+  new label, cast `jobs.job_configurations.job_type` across and drop the old
+  type. Every label of a type created in the transaction is usable in it.
+- The reviewed revisions then add `CREATE SCHEMA tft`, the tables, the `scope`
+  column on `jobs.player_sync_runs` and the job's configuration row. They are
+  applied through `migrate.py`, and `backend/alembic/expected-head.txt` names
+  the new head.
+- No gameplay table is rewritten and no stored row changes. The one existing
+  object that changes is the type of `jobs.job_configurations.job_type`, a
+  two-row table; the new type holds every old label, so the cast cannot fail on
+  stored rows.
+- The downgrade refuses while `tft` tables hold rows, as the ME1 downgrade does
+  for its data. Otherwise it drops the additions, deletes the job's
+  configuration row and rebuilds the type without the label.
 - The new model module joins `app/model_registry.py`; `docs/database.md` gains
   the invariants above.
 - **The pull request waits for the owner's approval before its merge:** it
@@ -653,7 +666,7 @@ documented, repeatable capture:
 | Riot boundary (offline, fixtures) | DTO strictness, optional fields, foreign and malformed league entries, the id-list parameters |
 | Ingestion | Store against skip, the ledger, the set boundary, idempotent reruns, eight participants or none, freshness only after a clean pass |
 | Job | Success with warnings, the TFT-access failure, rate limiting, the maintenance interlock, the targeted one-player run and its scope |
-| Integration (PostgreSQL) | Both revisions on an isolated database, the CHECKs, the JSONB absence rule, the aggregate queries |
+| Integration (PostgreSQL) | The revisions applied from the previous head on an isolated database, the CHECKs, the JSONB absence rule, the aggregate queries |
 | API | Each route's shapes, the queue and set filters, paging, unknown player |
 | Frontend unit | Every card in loading, empty, error and filled states; the static lookup and its fallback |
 | Browser | `/tft` in the populated-route harness (axe, layout, phone), the quick navigation, the queue control in the URL, the offline static path |
@@ -669,8 +682,8 @@ documented, repeatable capture:
   page already covers every Riot property.
 - The cleanse command and the maintenance interlock must list the new tables
   and the new job, or a local cleanse would leave TFT rows behind.
-- Production: the additive revisions run in the normal deploy, and backups need
-  no change.
+- Production: the revisions run in the normal deploy, in its one migration
+  transaction, and backups need no change.
 
 ## Implementation order
 
@@ -742,9 +755,11 @@ rest, LGA-61 as the backend ticket, and a frontend ticket blocked by it.
 
 - Write the DTOs from the fixtures; keep the League match-list method
   League-only.
-- Land the enum revision before the revision that uses it, and add the tables
-  and the job to both maintenance lists and to the cleanse command in the same
-  pull request, together with the frontend's job-type enum.
+- Add the job type by rebuilding `jobs.job_type_enum`, never with
+  `ALTER TYPE ... ADD VALUE` ([Migration strategy](#migration-strategy)), and
+  add the tables and the job to both maintenance lists and to the cleanse
+  command in the same pull request, together with the frontend's job-type
+  enum.
 - Take the writer locks after the Riot calls, as every writer does (LGA-127).
 - Prove with a test that no League read returns a TFT match, and that a `403`
   on a TFT route never changes the key's health.
