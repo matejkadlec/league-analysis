@@ -34,7 +34,7 @@ export function CookieConsentManager() {
 
   return (
     <Dialog
-      open={status === "open"}
+      open={status !== "hidden"}
       onOpenChange={(open) => {
         // Radix only ever asks to close here; the footer link reopens through
         // the hook's event listener.

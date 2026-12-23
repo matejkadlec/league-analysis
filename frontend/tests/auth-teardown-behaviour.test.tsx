@@ -40,7 +40,10 @@ const auth = vi.hoisted(() => ({
 
 vi.mock("@/features/auth", () => ({ useAuth: () => auth }));
 
-import { CookieConsentManager } from "@/features/cookie-consent";
+import {
+  CookieConsentManager,
+  requestCookieConsentPreferences,
+} from "@/features/cookie-consent";
 
 function setHint() {
   document.cookie = `${AUTH_STATE_COOKIE_NAME}=${AUTH_STATE_COOKIE_VALUE}; path=/`;
@@ -305,6 +308,7 @@ describe("cookie consent", () => {
     await act(async () => {
       await Promise.resolve();
     });
+    act(() => requestCookieConsentPreferences());
     await user.click(screen.getByRole("button", { name: "Accept necessary" }));
 
     expect(hasAuthStateCookie()).toBe(true);

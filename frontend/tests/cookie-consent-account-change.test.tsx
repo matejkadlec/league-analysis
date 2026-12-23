@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AuthContextType } from "@/features/auth/types";
@@ -31,7 +32,13 @@ import {
   COOKIE_CONSENT_COOKIE_NAME,
   COOKIE_CONSENT_VERSION,
   readCookieConsentFromBrowser,
+  requestCookieConsentPreferences,
 } from "../features/cookie-consent/consent-storage";
+import {
+  AUTH_STATE_COOKIE_NAME,
+  AUTH_STATE_COOKIE_VALUE,
+  clearAuthStateCookie,
+} from "@/lib/session/auth-state-cookie";
 
 /** The banner is the only element that is blocking, so its title identifies it. */
 const BANNER_TITLE = "Cookie and Local Storage Preferences";
@@ -48,7 +55,14 @@ function authState(user: AuthContextType["user"]): AuthContextType {
   };
 }
 
+/** Signed out on both halves: no user, and no session hint in the jar. */
+function signedOut() {
+  clearAuthStateCookie();
+  useAuth.mockReturnValue(authState(null));
+}
+
 function signedInAs(id: number) {
+  document.cookie = `${AUTH_STATE_COOKIE_NAME}=${AUTH_STATE_COOKIE_VALUE}; Path=/`;
   useAuth.mockReturnValue(
     authState({
       id,
@@ -95,36 +109,163 @@ function serverAnswers(
   });
 }
 
-async function mount() {
-  const view = renderWithQueryClient(<CookieConsentManager />);
-  // The mount effect reads the cookie; the reconcile below it awaits a fetch.
+/** Lets the mount effect read the cookie and the reconcile await its fetch. */
+async function settle() {
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
   });
+}
+
+async function mount() {
+  const view = renderWithQueryClient(<CookieConsentManager />);
+  await settle();
   return view;
 }
 
-describe("the consent banner when the signed-in account changes", () => {
-  beforeEach(() => {
-    validatedGet.mockReset();
-    validatedPut.mockReset();
-    useAuth.mockReset();
-    validatedPut.mockResolvedValue({
-      success: true,
-      data: {
-        consent_level: "all",
-        consent_version: COOKIE_CONSENT_VERSION,
-        consent_source: "banner",
-        consented_at: "2026-08-22T00:00:00.000Z",
-        updated_at: "2026-08-22T00:00:00.000Z",
-      },
-    });
-    document.cookie = `${COOKIE_CONSENT_COOKIE_NAME}=; Path=/; Max-Age=0`;
+beforeEach(() => {
+  validatedGet.mockReset();
+  validatedPut.mockReset();
+  useAuth.mockReset();
+  validatedPut.mockResolvedValue({
+    success: true,
+    data: {
+      consent_level: "all",
+      consent_version: COOKIE_CONSENT_VERSION,
+      consent_source: "banner",
+      consented_at: "2026-08-22T00:00:00.000Z",
+      updated_at: "2026-08-22T00:00:00.000Z",
+    },
+  });
+  document.cookie = `${COOKIE_CONSENT_COOKIE_NAME}=; Path=/; Max-Age=0`;
+  clearAuthStateCookie();
+});
+
+afterEach(cleanup);
+
+describe("who the consent banner asks", () => {
+  it("never asks a visitor, and never reads a record for one", async () => {
+    signedOut();
+
+    await mount();
+
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+    expect(validatedGet).not.toHaveBeenCalled();
   });
 
-  afterEach(cleanup);
+  it("waits while the session is still being resolved", async () => {
+    signedInAs(1);
+    const resolved = useAuth();
+    useAuth.mockReturnValue({ ...resolved, isLoading: true });
+    serverAnswers(null);
 
+    const { rerender } = await mount();
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+
+    useAuth.mockReturnValue(resolved);
+    rerender(<CookieConsentManager />);
+    await settle();
+    expect(screen.getByText(BANNER_TITLE)).toBeTruthy();
+  });
+
+  it("does not take a user without a session hint for signed in", async () => {
+    // What is left after the interceptor gives a session up: React still holds
+    // the user, and `AuthGate` is already taking the page down.
+    signedInAs(1);
+    clearAuthStateCookie();
+    serverAnswers(null);
+
+    await mount();
+
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+    expect(validatedGet).not.toHaveBeenCalled();
+  });
+
+  it("stays shut until the account's record has been read", async () => {
+    // Opening first and closing on the answer is the flash: an account that
+    // has decided, on a browser without the cookie, saw the banner blink.
+    signedInAs(1);
+    let answer: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    serverAnswers({
+      consent_level: "all",
+      consent_version: COOKIE_CONSENT_VERSION,
+    });
+    const stored = await validatedGet.getMockImplementation()!(
+      expect.anything(),
+      "",
+    );
+    validatedGet.mockImplementation(async () => {
+      await gate;
+      return stored;
+    });
+
+    await mount();
+    expect(validatedGet).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+
+    answer();
+    await settle();
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+    expect(readCookieConsentFromBrowser()?.level).toBe("all");
+  });
+
+  it("does not let an asked account leave without an answer", async () => {
+    const user = userEvent.setup();
+    signedInAs(1);
+    serverAnswers(null);
+    await mount();
+
+    await user.keyboard("{Escape}");
+    requestCookieConsentPreferences();
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByText(BANNER_TITLE)).toBeTruthy();
+  });
+
+  it("asks when the record cannot be read and the browser holds no answer", async () => {
+    signedInAs(1);
+    validatedGet.mockResolvedValue({
+      success: false,
+      error: { status: 503, message: "unavailable", kind: "service" },
+    });
+
+    await mount();
+
+    expect(screen.getByText(BANNER_TITLE)).toBeTruthy();
+  });
+
+  it("takes the question away with the session it was put to", async () => {
+    signedInAs(1);
+    serverAnswers(null);
+    await mount();
+    expect(screen.getByText(BANNER_TITLE)).toBeTruthy();
+
+    // The interceptor's teardown: the hint goes, the user object stays.
+    await act(async () => {
+      clearAuthStateCookie();
+    });
+
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+  });
+
+  it("opens for a visitor who asks, and lets them close it unanswered", async () => {
+    const user = userEvent.setup();
+    signedOut();
+    await mount();
+
+    act(() => requestCookieConsentPreferences());
+    expect(screen.getByText(BANNER_TITLE)).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
+    expect(readCookieConsentFromBrowser()).toBeNull();
+  });
+});
+
+describe("the consent banner when the signed-in account changes", () => {
   it("asks an account that has never answered, rather than inheriting the jar", async () => {
     // The defect, stated as a test: account B arrives on a browser where A
     // accepted everything.
@@ -187,41 +328,29 @@ describe("the consent banner when the signed-in account changes", () => {
     expect(readCookieConsentFromBrowser()?.level).toBe("all");
   });
 
-  it("records the choice of a visitor who answers and then signs in", async () => {
-    // The one branch that writes to an audit trail: nobody is signed in, the
-    // person answers the banner, then signs in. That choice is theirs, so
-    // re-asking at authentication would be the wrong kind of careful.
-    useAuth.mockReturnValue(authState(null));
+  it("asks an account whose browser a visitor answered on", async () => {
+    // The visitor chose for the browser. Nothing says the account signing in
+    // next is the same person, so its audit trail records only its own answer.
+    signedOut();
     serverAnswers(null);
     const { rerender } = await mount();
-
+    act(() => requestCookieConsentPreferences());
     await act(async () => {
       screen.getByRole("button", { name: "Accept all" }).click();
       await Promise.resolve();
     });
 
     signedInAs(5);
-    await act(async () => {
-      rerender(<CookieConsentManager />);
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    rerender(<CookieConsentManager />);
+    await settle();
 
-    expect(validatedPut).toHaveBeenCalledWith(
-      expect.anything(),
-      "/settings/user/cookie-consent",
-      expect.objectContaining({ consent_level: "all" }),
-    );
-    // Their answer stands after signing in: the banner is gone and the jar
-    // carries the level the record was written from.
-    expect(screen.queryByText(BANNER_TITLE)).toBeNull();
-    expect(readCookieConsentFromBrowser()?.level).toBe("all");
+    expect(validatedPut).not.toHaveBeenCalled();
+    expect(screen.getByText(BANNER_TITLE)).toBeTruthy();
   });
 
   it("does not carry one account's choice through a sign-out into the next", async () => {
-    // This component lives in the root layout and `logout` is a `router.push`,
-    // so it is never remounted across a sign-out: a ref recording only *that* a
-    // choice was made would still be set when the next account signed in.
+    // A public page keeps this mounted across a sign-out, so a ref recording
+    // only *that* a choice was made would still be set for the next account.
     signedInAs(4);
     serverAnswers(null);
     const { rerender } = await mount();
@@ -233,7 +362,7 @@ describe("the consent banner when the signed-in account changes", () => {
     validatedPut.mockClear();
 
     // Signed out, then in as somebody else -- no remount in between.
-    useAuth.mockReturnValue(authState(null));
+    signedOut();
     await act(async () => {
       rerender(<CookieConsentManager />);
       await Promise.resolve();

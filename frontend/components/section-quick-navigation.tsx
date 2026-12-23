@@ -69,11 +69,13 @@ export function SectionQuickNavigation({ items }: SectionQuickNavigationProps) {
       onMouseLeave={() => setIsHovered(false)}
       onBlurCapture={handleBlur}
     >
-      {/* The rail's height belongs to the tab, not the panel: the tab is the
-          grab target and must not resize as sections mount, so `items-center`
-          lets the panel take its own content height against it. */}
-      <div className="flex h-[242px] items-center">
-        <div className="vertical-gradient flex h-full w-10 items-center justify-center rounded-l-lg border-l border-y border-r-0 border-[#2f3640]">
+      {/* The rail is a fixed height so the tab, which is the grab target,
+          never resizes as sections mount. The panel stretches to match it. */}
+      <div className="flex h-[242px] items-stretch">
+        <div
+          data-testid="section-quick-navigation-tab"
+          className="vertical-gradient flex h-full w-10 items-center justify-center rounded-l-lg border-l border-y border-r-0 border-[#2f3640]"
+        >
           <button
             type="button"
             aria-controls={navigationId}
@@ -95,6 +97,7 @@ export function SectionQuickNavigation({ items }: SectionQuickNavigationProps) {
 
         <div
           id={navigationId}
+          data-testid="section-quick-navigation-panel"
           aria-hidden={!isExpanded}
           className={cn(
             "overflow-hidden border-y border-[#2f3640] border-l-0 border-r-0 bg-card/95 shadow-lg backdrop-blur-sm transition-[width,opacity,transform] duration-300 ease-out",
@@ -103,8 +106,13 @@ export function SectionQuickNavigation({ items }: SectionQuickNavigationProps) {
               : "w-0 translate-x-full opacity-0",
           )}
         >
-          <nav aria-label="Page sections" className="w-[180px] py-2">
-            <ul className="flex flex-col">
+          {/* The edge against the tab is drawn here, not on the panel: a border
+              there would keep the shut panel 1px wide and shift the tab. */}
+          <nav
+            aria-label="Page sections"
+            className="h-full w-[180px] border-l border-[#2f3640] py-2"
+          >
+            <ul className="flex h-full flex-col justify-center">
               {visibleItems.map((item) => (
                 <li key={item.anchor}>
                   <button

@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/features/auth";
-import {
-  hasAuthStateCookie,
-  subscribeToAuthStateCookie,
-} from "@/lib/session/auth-state-cookie";
+import { useSessionHint } from "@/lib/session/use-session-hint";
 // oxlint-disable-next-line no-restricted-imports -- shell infra bound to the public-route list; tests/auth-stranded-session.test.tsx asserts this behaviour
 import { isPublicRoute as pathnameIsPublic } from "@/features/auth/public-routes";
 
@@ -118,14 +115,9 @@ export function AuthGate({ children }: AuthGateProps) {
   // dead session act on it instead of leaving this surface up for good.
   const [recheckCount, forceRecheck] = useReducer((n: number) => n + 1, 0);
 
-  // Subscribed rather than read during render: the cookie changes without any
-  // React state changing, so reading it at render time keeps the signed-in
-  // shell drawn after the interceptor has given the session up.
-  const hasSessionHint = useSyncExternalStore(
-    subscribeToAuthStateCookie,
-    hasAuthStateCookie,
-    () => false,
-  );
+  // The subscription is what takes the signed-in shell down once the
+  // interceptor has given the session up.
+  const hasSessionHint = useSessionHint();
   const isPublicRoute = pathnameIsPublic(pathname);
   const isSignInRoute =
     pathname === "/sign-in" || pathname.startsWith("/sign-in/");

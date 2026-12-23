@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { acceptCookieBanner, seedAuthenticatedSession } from "./support/auth";
+import { seedAuthenticatedSession } from "./support/auth";
 import { blockUpstreamRequests } from "./support/offline";
 
 /**
@@ -34,11 +34,8 @@ test.describe("a session the API no longer honours", () => {
     await page.goto("/");
 
     await expect(page).toHaveURL(/\/sign-in$/);
-    // The consent dialog opens over the page and, being modal, takes
-    // everything behind it out of the accessibility tree — so the form is
-    // present but unreachable by role until this is dismissed.
-    await acceptCookieBanner(page);
-
+    // By role, so this also proves no consent dialog is open: a modal one
+    // takes everything behind it out of the accessibility tree.
     await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
     // The hint has to be gone, not merely ignored: while it survives,
     // `proxy.ts` sends this page straight back to /.

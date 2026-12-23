@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { acceptCookieBanner } from "./support/auth";
 import { blockUpstreamRequests } from "./support/offline";
 import {
   gotoPopulatedRoute,
@@ -50,9 +49,6 @@ test.describe("axe scan of the populated player pages", () => {
 test("the sign-in page has no WCAG A/AA violations", async ({ page }) => {
   await blockUpstreamRequests(page);
   await page.goto("/sign-in");
-  // The consent dialog is modal, so everything behind it leaves the
-  // accessibility tree and a scan would grade the dialog alone.
-  await acceptCookieBanner(page);
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
 
   const results = await new AxeBuilder({ page })

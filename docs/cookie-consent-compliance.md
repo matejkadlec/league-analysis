@@ -27,6 +27,12 @@ This document captures the legal baseline used for the League Analysis cookie-co
 Implementation:
 - Strictly necessary only by default.
 - Optional storage keys are blocked until `Accept all`.
+- A signed-out visitor is never prompted (LGA-136): every optional key is
+  written only for a signed-in user, so there is nothing to consent to. A
+  feature that writes optional storage for visitors must bring the prompt back.
+- A signed-in account is prompted once its own record has been read and holds no
+  current answer. The prompt never opens before that and cannot be dismissed
+  without a choice.
 
 ### 2) Freely given, specific, informed, unambiguous consent
 
@@ -59,7 +65,8 @@ Implementation:
 
 Implementation:
 - A `Cookie settings` footer link on public pages (legal pages, sign-in,
-  join-us) reopens preferences via `requestCookieConsentPreferences`.
+  join-us) reopens preferences via `requestCookieConsentPreferences`. For a
+  visitor this is the only way the dialog opens, and it can be closed unanswered.
 - Signed-in users can also reopen preferences through the `Cookie settings`
   section on the Settings page. `/cookie-policy` documents both paths.
 
@@ -83,13 +90,12 @@ Implementation:
 - Once an account signs in, **its own record in `auth.user_cookie_consents` is
   the authority** and overrules whatever the jar carries, including a choice
   made on another device.
-- An account with no record at the current version is **asked**, never assumed.
-  The one exception is answering the banner as a visitor and then signing in
-  during the same page session, where the person at the keyboard demonstrably
-  made the choice seconds earlier. `CookieConsentManager` tracks *who* made it
-  (`choiceOwnerRef`), not merely that somebody did: `logout` navigates with
-  `router.push` and the manager is mounted in the root layout, so a bare flag
-  set by one account would survive a sign-out and be spent on the next.
+- An account with no record at the current version is **asked**, never assumed,
+  also when a visitor answered on the same browser before it signed in. The one
+  exception is the account's own answer whose save failed, which is saved again.
+  `useCookieConsent` tracks *who* answered (`choiceOwnerRef`), not merely that
+  somebody did: a public page keeps it mounted across a sign-out, so a bare flag
+  set by one account would be spent on the next.
 - Until that account answers, **nothing is written to its audit trail**.
   Previously the inherited cookie was persisted under
   `consent_source: "banner"`, which recorded that somebody clicked a banner
@@ -98,7 +104,8 @@ Implementation:
 - Adopting a `necessary` record clears optional browser storage, so one
   account's permitted storage does not outlive its session on a shared browser.
 
-`tests/cookie-consent-account-change.test.tsx` holds all of this.
+`tests/cookie-consent-account-change.test.tsx` holds all of this, and
+`e2e/cookie-consent.spec.ts` that the dialog never blinks.
 
 ## Data Model / Technical Notes
 
