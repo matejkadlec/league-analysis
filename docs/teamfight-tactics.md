@@ -650,8 +650,10 @@ documented, repeatable capture:
   calls the named routes for one Riot ID, replaces every PUUID, Riot ID, match
   id and league id with synthetic values and keeps the contract keys and the
   static ids, the convention of `riot_contracts_2026_08_08.json`.
-- **Where it can run:** on the owner's machine today. A cloud session can run
-  it only once its environment holds a credential for the regional host.
+- **Where it can run:** wherever a Riot key reaches a regional host: on the
+  owner's machine, or in a cloud session he pastes a development key into
+  ([flow: Run location](ai-development-flow.md#run-location)). The regional
+  host is reachable from a cloud session and answers `401` without a key.
 - **It answers the open points:** the set number and core name of a Set 19
   match, whether payload ids equal Data Dragon ids, the unit of
   `game_datetime`, the format of `game_version`, the values of
@@ -734,9 +736,8 @@ Two things stay with the owner and were not part of the approval:
 
 1. Update the product's description in Riot's Developer Portal to mention
    Teamfight Tactics before the feature runs in production.
-2. The fixture capture runs on his machine. A cloud session can take it over
-   only after he gives its environment a credential for the regional Riot
-   host.
+2. Provide the Riot key for the fixture capture: it runs on his machine, or
+   in a cloud session he pastes a development key into.
 
 ## Guidance for the follow-on tickets
 
