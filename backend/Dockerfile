@@ -10,10 +10,15 @@ FROM python:3.15.0-slim-bookworm@sha256:0e019bbdfb5d9874cb2389f1c2884b64aa2ac97c
 
 FROM base AS builder
 
+# UV_PYTHON_DOWNLOADS: only this image's Python will do. When it does not
+# satisfy `requires-python`, uv would download one of its own and build the
+# virtual environment on it; the runtime stage copies the environment without
+# that interpreter, so the image would first fail in the migrate container.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
 
 # No compiler and no libpq headers: every locked dependency resolves to a
 # wheel for this interpreter and platform, and the one Postgres driver that

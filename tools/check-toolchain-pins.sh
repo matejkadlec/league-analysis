@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Every place that names a toolchain version must name the same one.
 #
-# Node, npm, Python, uv and PostgreSQL are each pinned in more than one file:
-# for local development, for the gate container CI runs, and for the production
-# images. Nothing ties those files together, so a bump applied to one of them
-# leaves the gate testing a different runtime from the one production runs.
+# Node, npm, Playwright, Python, uv and PostgreSQL are each pinned in more than
+# one file: for local development, for the gate container CI runs, and for the
+# production images. Nothing ties those files together, so a bump applied to one
+# of them leaves the gate testing a different runtime from the one production
+# runs, or failing minutes later on a browser or interpreter it does not have.
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,8 +54,19 @@ every_match npm "$npm_version" gate.Dockerfile 's/.*npm install --global npm@\([
 every_match npm "$npm_version" frontend/Dockerfile 's/.*npm install --global npm@\([0-9.]*\).*/\1/p'
 every_match npm "$npm_version" README.md 's/.*npm install --global npm@\([0-9.]*\).*/\1/p'
 
+# Playwright refuses a browser installed by any other release of itself.
+playwright_version="$(first_match "$package" 's/^[[:space:]]*"@playwright\/test":[[:space:]]*"\([^"]*\)".*/\1/p')"
+[[ -n "$playwright_version" ]] || expect Playwright 'an "@playwright/test": "<version>" pin' "$package" ""
+every_match Playwright "$playwright_version" gate.Dockerfile 's/.*playwright@\([^[:space:]]*\) install.*/\1/p'
+
 python_version="$(tr -d '[:space:]' <.python-version)"
 every_match Python "$python_version" backend/Dockerfile 's/^FROM python:\([0-9.]*\)-.*/\1/p'
+# These two name the minor version alone: every patch release of it will do.
+python_minor="${python_version%.*}"
+every_match Python "$python_minor" gate.Dockerfile 's/.*uv venv --python \([^[:space:]]*\).*/\1/p'
+expect Python ">=$python_minor,<${python_minor%.*}.$((${python_minor#*.} + 1))" \
+  'backend/pyproject.toml requires-python' \
+  "$(first_match backend/pyproject.toml 's/^requires-python = "\([^"]*\)".*/\1/p')"
 
 uv_version="$(first_match gate.Dockerfile 's/^FROM ghcr\.io\/astral-sh\/uv:\([0-9.]*\).*/\1/p')"
 every_match uv "$uv_version" backend/Dockerfile 's/^FROM ghcr\.io\/astral-sh\/uv:\([0-9.]*\).*/\1/p'
@@ -66,5 +78,5 @@ if ((failure_count > 0)); then
   printf '%d toolchain pin(s) disagree. Bump every file together.\n' "$failure_count" >&2
   exit 1
 fi
-printf 'Toolchain pins agree: Node %s, npm %s, Python %s, uv %s, PostgreSQL %s.\n' \
-  "$node_version" "$npm_version" "$python_version" "$uv_version" "$postgres_version"
+printf 'Toolchain pins agree: Node %s, npm %s, Playwright %s, Python %s, uv %s, PostgreSQL %s.\n' \
+  "$node_version" "$npm_version" "$playwright_version" "$python_version" "$uv_version" "$postgres_version"

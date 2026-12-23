@@ -94,11 +94,19 @@ step starts its server on the fixed port 3100; agents queue them with `flock`
   architecture production uses. It is a separate job so the gate's result does
   not wait for it; the Deploy workflow waits for both. It is not a required
   check yet.
-- **Toolchain versions are compared, not trusted.** Node, npm, Python, uv and
-  PostgreSQL are each pinned in several files, for local development, the gate
-  container and the production images. `tools/check-toolchain-pins.sh` fails
-  the gate when they disagree, so a Dependabot bump of one file cannot leave
-  the gate testing a runtime production does not run.
+- **Toolchain versions are compared, not trusted.** Node, npm, Playwright,
+  Python, uv and PostgreSQL are each pinned in several files, for local
+  development, the gate container and the production images.
+  `tools/check-toolchain-pins.sh` fails the gate when they disagree, so a
+  Dependabot bump of one file cannot leave the gate testing a runtime
+  production does not run. Playwright refuses a browser installed by another
+  release of itself, so the version `gate.Dockerfile` installs Chromium with
+  must equal the `@playwright/test` pin; Dependabot bumps only the latter
+  (LGA-153). The minor Python version in the backend's `requires-python` and in
+  the gate's pre-commit environment is compared as well. The backend image also
+  builds with `UV_PYTHON_DOWNLOADS=never`, so a base image whose Python does not
+  satisfy `requires-python` fails its build instead of the migration at deploy
+  (LGA-154).
 - **npm is installed, not bundled.** No Node 26 release bundles npm 12 (checked
   against nodejs.org on 2026-11-14), so `.nvmrc` cannot deliver the npm that
   `packageManager` pins. `tools/use-project-node.sh` installs it into the
@@ -110,9 +118,10 @@ step starts its server on the fixed port 3100; agents queue them with `flock`
   Python or says why it cannot), and asks the migration validator whether its
   PostgreSQL is reachable and of the pinned major version
   (`validate_migrations.py --prerequisites`). Each check names the problem and
-  its fix. `run.sh` uses the same helper before it stops or starts anything
-  (LGA-112); `backend/tests/test_local_script_prerequisites.py` runs both
-  scripts against stand-in commands.
+  its fix: a client of another major version points at the client package, not
+  at the server (LGA-163). `run.sh` uses the same helper before it stops or
+  starts anything (LGA-112); `backend/tests/test_local_script_prerequisites.py`
+  runs both scripts against stand-in commands.
 - **Dependabot pull requests are never auto-merged and never receive real
   secrets.** They follow the normal workflow: rebase on current `master`, run
   the complete gate, wait for required checks and review, merge through the

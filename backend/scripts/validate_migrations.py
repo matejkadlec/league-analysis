@@ -131,7 +131,6 @@ def validate_postgres_client_versions() -> None:
     for program in POSTGRES_CLIENT_PROGRAMS:
         result = subprocess.run(
             [program, "--version"],
-            env=postgres_client_environment(),
             capture_output=True,
             text=True,
             check=True,
@@ -1528,6 +1527,17 @@ def check_prerequisites() -> int:
     """
     try:
         validate_postgres_client_versions()
+    except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+        print(
+            "ERROR: a PostgreSQL client is not ready for the migration validation: "
+            f"{type(error).__name__}: {error}\n"
+            f"  Install postgresql-client-{EXPECTED_POSTGRES_MAJOR} and put it "
+            "first on PATH.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
         url = administration_url()
         engine = create_engine(url, connect_args={"connect_timeout": 5})
         try:
