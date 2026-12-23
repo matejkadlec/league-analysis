@@ -75,8 +75,8 @@ Three tiers decide what a field costs.
 | | `advanced_stats` (JSONB): Riot's `challenges` object, about 147 keys | Per-key availability varies by patch and mode; Riot documents none of them |
 | | LP change with its evidence | Tracked players only |
 | `core.match_timelines` | Per team: turrets, inhibitors, dragons, Rift Heralds, barons, Voidgrubs, Atakhan, other epic monsters | One row per participant; a match may have none |
-| | `objective_events` (JSONB): time, objective kind, kill or assist, lane, dragon subtype | Buildings and epic monsters only |
-| `core.player_leagues` | Rank snapshots (tier, division, LP, wins, losses, time) | Tracked players, plus participants Matchmaking Analysis has looked up |
+| | `objective_events` (JSONB): time, objective kind, kill or assist, lane, dragon subtype | Buildings and epic monsters only. An objective no player is credited with (a turret that falls to minions) is counted in the team totals but has no event |
+| `core.player_leagues` | Solo/Duo rank snapshots (tier, division, LP, wins, losses, time) | Tracked players, plus participants Matchmaking Analysis has looked up. Only the Solo/Duo entry is ever stored; no Flex snapshot exists |
 
 ### Tier B: fetched from Riot but discarded today
 
@@ -282,7 +282,7 @@ type Laning = {                      // every field may be missing by itself
 };
 
 type RankSnapshot = {
-  queue_type: "RANKED_SOLO_5x5" | "RANKED_FLEX_SR";
+  queue_type: "RANKED_SOLO_5x5";     // the only kind stored
   tier: string;
   division: string | null;           // null for Master and above
   league_points: number;
@@ -310,18 +310,31 @@ type AvailabilityNote =
   | "participants_missing"
   | "legacy_start_time"
   | "runes_missing"
-  | "advanced_stats_missing";
+  | "advanced_stats_missing"
+  | "objective_list_incomplete";
 ```
 
 Rules that belong to the contract:
 
-- The timeline rows hold an objective event once per participating player. The
-  response carries each objective once, attributed to the team that took it.
+- The timeline rows hold an objective event once per credited player (the
+  killer and the assists). The response carries each objective that at least one
+  stored participant is credited with, once, attributed to the team that took
+  it.
+- The team totals are authoritative. The list can be shorter than the totals: a
+  turret or inhibitor that falls to minions has no credited player and so no
+  stored event, and a removed participant takes the events only they were
+  credited with. When a team's list holds fewer objectives of a kind than its
+  total, the response adds `objective_list_incomplete`, and the Objectives tab
+  says that some objectives have no recorded time.
 - `lane_opponent_participant_id` uses the same rule as the list's lane opponent,
   for every participant, so any two opposing laners can be compared.
-- `rank` uses the snapshot nearest the match start, inside the same ±14 day
-  window Matchmaking Analysis uses, for the match's own ranked queue (Solo/Duo
-  for unranked queues). No snapshot in the window is `null`, never a guess.
+- `rank` is the player's Solo/Duo rank in every queue, Ranked Flex included:
+  Solo/Duo snapshots are the only ones stored. It uses the snapshot nearest the
+  match start, inside the same ±14 day window Matchmaking Analysis uses. No
+  snapshot in the window is `null`, never a guess. The interface labels the
+  badge as a Solo/Duo rank, so it is not read as a Flex rank in a Flex game.
+- `division` is `null` for Master and above. The stored value there is `I`,
+  which the response does not pass on.
 - The `laning` fields come from Riot's undocumented `challenges` object. LGA-30
   checks each one against stored matches before exposing it, and drops any field
   whose values cannot be explained. Riot's "laning phase gold/XP advantage"
@@ -349,7 +362,8 @@ neither an icon nor a guessed name, so a new patch never shows a wrong label.
 | Remake | A "Remake" banner; Scoreboard only. Matchup, Builds and Objectives are hidden: a game that ended in the first minutes has nothing to compare |
 | Surrender | A "Surrender" badge next to the result. Everything else as usual |
 | ARAM and ARAM: Mayhem | No positions, no lane opponent, no Matchup tab, no laning numbers. Objectives show turrets and inhibitors only (LGA-151). Mayhem augments are not shown |
-| Swiftplay and Normal Draft | As ranked. A rank badge shows the Solo/Duo snapshot when one is stored |
+| Ranked Flex, Swiftplay and Normal Draft | As Ranked Solo/Duo. A rank badge shows the Solo/Duo snapshot when one is stored, labelled as a Solo/Duo rank |
+| Objective list shorter than the totals | The totals stay as they are, the list shows what it has, and a line under it says that some objectives have no recorded time (`objective_list_incomplete`) |
 | Runes missing or not parseable | `runes` is `null`: the Scoreboard shows empty rune slots and Builds says the rune page is unavailable for that player |
 | Advanced stats missing | `laning` is `null` and the nullable per-minute and percentage values are `null`. They render as a dash, never as zero |
 | Legacy start time | The date shows as usual. `legacy_start_time` is available for a tooltip; no banner |
@@ -519,6 +533,11 @@ one of these is a new owner decision, recorded here.
 | D5 | ARAM | Scoreboard, Builds and a turrets-and-inhibitors Objectives tab; no Matchup | Scoreboard only for ARAM |
 | D6 | Performance score or MVP badge | None | A simple, clearly labelled heuristic |
 | D7 | Phone layout | Player cards, no sideways scrolling | A horizontally scrolling table |
+
+D4 was approved as "stored snapshots only". The review of this document then
+found that only Solo/Duo snapshots are stored, so the badge is the player's
+Solo/Duo rank in every queue and is labelled as such. Showing a Flex rank would
+need Flex snapshots first, which is a later decision.
 
 ## Guidance for the follow-on tickets
 
