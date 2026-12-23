@@ -63,6 +63,8 @@ changes. Module responsibilities live in the code under this directory.
 - Prevent concurrent regular runs of the same job type. Test runs use the
   negative configuration ID as their runtime key.
 - A regular manual trigger may force-stop its active test run before starting.
+  It refuses first (`success=False`) when a regular run is running or paused or
+  holds the runtime key, because `BaseJob.run` drops such a run silently.
 - Match Fetcher always processes the complete central product allowlist (420,
   440, 480, 400, 450, 2400). Never reintroduce per-queue configuration.
   Revision `20260824_0031` removed the last `config_json.enabled_queue_ids`

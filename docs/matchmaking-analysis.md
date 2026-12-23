@@ -392,17 +392,21 @@ Failures persist a stable client-safe `error_code`/`error_message`; raw
 provider or internal text is never returned to the browser. The rate limiter is
 released and the in-process task deregistered on any crash.
 
-**Credential failures are never optional data.** Any `AuthenticationError` or
-`ForbiddenError` re-raises even on optional cache-filling fetches
+**Credential failures are never optional data.** Any `AuthenticationError`
+re-raises even on optional cache-filling fetches
 (service.py `_api_fetch_match_ids` / `_api_fetch_match`: auth errors bypass
 the `required` check) and terminates the run with
-`error_code=RIOT_API_KEY_INVALID`. Required fetches propagate every failure.
+`error_code=RIOT_API_KEY_INVALID`. Required fetches propagate every failure. A
+`ForbiddenError` is not a credential failure: the client raises it only when a
+re-check does not show the key rejected
+([riot-api.md](riot-api.md#2-credential-precedence-and-health-authority)), so it
+counts like any other failed read.
 
 **On an optional fetch only a `404` is "no data".** Any other failure (5xx
-after the client's own retries, a timeout, a 400, an exhausted 429 budget)
-still returns nothing to the caller, but is counted. A participant is
-**degraded** when such a failure happens while their win rate or rank is being
-read:
+after the client's own retries, a timeout, a 400, a 403 with a working key, an
+exhausted 429 budget) still returns nothing to the caller, but is counted. A
+participant is **degraded** when such a failure happens while their win rate or
+rank is being read:
 
 - When the failed read belonged to the win rate (the match-ID list or a match
   detail), the win rate is kept only if it rests on at least 5 matches
@@ -516,7 +520,8 @@ completion reaches 100% and triggers result/history refresh.
 | End date past UTC+14's today                  | The API rejects it                                              |
 | Player not found in first spine match         | `failed` with safe classification (`player_not_in_match`)       |
 | Riot 429                                      | Wait internally with continuous total ETA; retry up to 10 times |
-| Riot 401/403 during **any** provider call     | Run terminates with `RIOT_API_KEY_INVALID`; global warning header appears |
+| Riot rejects the key during **any** call (401, or a 403 the re-check confirms) | Run terminates with `RIOT_API_KEY_INVALID`; global warning header appears |
+| Riot 403 on one request, key still accepted   | Optional read: participant counted degraded; required read: run becomes `failed` (`riot_service_error`) |
 | Riot 404 on an **optional** fetch             | That match/player is skipped; available data is used            |
 | Riot failure on a **required** fetch          | Error propagates; run becomes `failed`                          |
 | DB connection error                           | Exception propagates; run marked `failed`                       |

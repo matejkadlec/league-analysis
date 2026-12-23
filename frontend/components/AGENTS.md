@@ -25,9 +25,9 @@ go in `features/`.
   Query); never skip loading/error states or TypeScript prop interfaces; no
   camelCase component file names.
 - `header-messages.tsx` reads the shared backend credential health for every
-  authenticated role. Keep polling/focus/event refreshes, use the server health
-  revision for dismissible incident IDs, and never infer validity from cached
-  or locally completed work.
+  authenticated role. Keep polling/focus/event refreshes (the event reaches the
+  browser's other tabs too), use the server health revision for dismissible
+  incident IDs, and never infer validity from cached or locally completed work.
 - Keep the sidebar player selector below the logo and above ordinary
   navigation. Selection persists through the player feature context; it must
   not silently track a player or start Riot synchronization.

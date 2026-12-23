@@ -201,7 +201,10 @@ finish `SUCCESS` without recoverable warnings.
   it out of every response and update; revision `20260824_0031` deleted the
   last stored values instead, so a config holding one again means
   something wrote it back rather than that a historical row survived. A newly
-  approved queue is enabled by adding it to that single allowlist.
+  approved queue is enabled by adding it to that single allowlist. ARAM: Mayhem
+  (2400) stays in it although MATCH-V5 returns none of its matches yet, which
+  costs one match-list request per tracked player per run (owner decision,
+  LGA-121: [`riot-api.md`](riot-api.md#5-queues-validation-and-the-season-boundary)).
 - Adds no pacing of its own between match-detail requests: throttling is the
   Riot client's response-reported window adaptation alone. Do not change
   throttling outside an explicitly scoped task (see
@@ -223,12 +226,25 @@ the execution record is the only intended persistence. `suspend_regular=true`
 pauses the APScheduler entry for the duration; a regular manual trigger
 force-stops an active test run of the same job first.
 
+## Manual Triggers
+
+`POST /jobs/{job_id}/trigger` starts a regular run or refuses it with HTTP 200
+and `success=false`. It refuses while a regular run of the job is `RUNNING` or
+`PAUSED`, or holds the job's runtime key: a paused run keeps both its key and
+its job, and `BaseJob.run` would drop the new run without a row or an error
+(LGA-130). A refusal queues nothing and leaves an active test run alone. The
+Jobs page says that the job is already running, waits for no run, and refetches
+the card so that it shows the paused run and its Resume control.
+
 ## API Key Handling
 
 The key is the single `core.riot_api_keys` row. Job history is diagnostic only and never
 decides current credential health: a new credential generation immediately
 invalidates an old run's failure, and `429`s, upstream failures, and network
 errors never mark a credential invalid (generation contract:
-[`database.md`](database.md)). Resolve by updating the key in Settings; the
-save also queues the runs the jobs still owe
-([Startup Recovery](#startup-recovery--deliberately-asymmetric)).
+[`database.md`](database.md)). Neither does a `403` on one route or one match
+while Riot still accepts the key: it is a warning on that player or match and
+the run goes on, where a rejected key ends it
+([`riot-api.md`](riot-api.md#2-credential-precedence-and-health-authority)).
+Resolve by updating the key in Settings; the save also queues the runs the jobs
+still owe ([Startup Recovery](#startup-recovery--deliberately-asymmetric)).

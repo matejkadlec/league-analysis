@@ -36,10 +36,13 @@ Inherits repository-wide rules from
 - Resolve effective runtime credentials with
   `create_tracked_riot_api_client()`: the credential is the single
   non-expired `core.riot_api_keys` row, with no environment fallback.
-  Direct `2xx`/`404` responses validate the current generation; `401`/`403`
-  invalidate it. Rate limits, upstream/network failures, cached reads, and
-  application lifecycle results are neutral. Keep generation and timestamp
-  guards so stale requests cannot overwrite current evidence.
+  Direct `2xx`/`404` responses validate the current generation; a `401`
+  invalidates it. A `403` does so only on the probe route: `_make_request`
+  re-checks any other one there, then raises `AuthenticationError` for a
+  rejected key and `ForbiddenError` for a refused request. Rate limits,
+  upstream/network failures, cached reads, and application lifecycle results
+  are neutral. Keep generation and timestamp guards so stale requests cannot
+  overwrite current evidence.
 - Never log or expose an API key.
 - A Riot 400 whose `status.message` reports a decryption failure becomes
   `PuuidDecryptionError`, not a plain `BadRequestError`. It means the stored
