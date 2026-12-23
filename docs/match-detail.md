@@ -1,13 +1,13 @@
 # Extended Match Detail: Contract and UX (LGA-29)
 
-> **Status:** Proposal awaiting owner review (LGA-29). Nothing in this document
-> is implemented, and no part of it is approved yet. The open questions are
-> listed under [Decisions for the owner](#decisions-for-the-owner).
+> **Status:** Owner-approved LGA-29 contract (2026-12-23). Nothing in this
+> document is implemented yet. The owner's choices are recorded under
+> [Owner decisions](#owner-decisions).
 >
-> **Authority:** Once approved, this document is the first-release contract for
-> the expandable match detail. It does not change runtime behavior by itself:
-> LGA-30 owns the API and data model, LGA-31 owns the interface. Code and tests
-> become the mechanical authority when those tickets land.
+> **Authority:** This document is the first-release contract for the expandable
+> match detail. It does not change runtime behavior by itself: LGA-30 owns the
+> API and data model, LGA-31 owns the interface. Code and tests become the
+> mechanical authority when those tickets land.
 
 ## Goal and boundaries
 
@@ -102,9 +102,9 @@ captured fixtures before its DTO or storage is designed
 | Rank of every participant | LEAGUE-V4 by PUUID | Up to nine calls per match against a development key (20 requests per second, 100 per two minutes) |
 | Champion mastery of participants | CHAMPION-MASTERY-V4 | Up to ten calls per match |
 
-## Proposed first release
+## First release
 
-**Recommendation: tier A only.** It already covers a complete scoreboard, both
+**Tier A only** (owner decision D1). It already covers a complete scoreboard, both
 builds, the lane matchup and the objective course, and it ships without a
 migration, a backfill or a Riot call. Tier B is real value but each part is its
 own storage design; it is listed under [Later phases](#later-phases-and-rejected-ideas).
@@ -360,7 +360,7 @@ neither an icon nor a guessed name, so a new patch never shows a wrong label.
 
 ## Loading, payload and caching
 
-| Topic | Proposal | Why |
+| Topic | Decision | Why |
 | --- | --- | --- |
 | When to load | On the first expand of a match, one request for the whole detail | A page of rows stays as light as today; most rows are never opened |
 | Prefetch | On hover or keyboard focus of the expand control | Removes most of the wait; costs one database read and no Riot call |
@@ -489,9 +489,9 @@ Plates  3     ███░░░ ░░░█  1         Items     ▣ Name  ▣
 ## Later phases and rejected ideas
 
 Each is a separate decision with its own ticket; none is part of LGA-30 or
-LGA-31 as proposed.
+LGA-31.
 
-| Idea | Tier | Cost | Opinion |
+| Idea | Tier | Cost | Assessment |
 | --- | --- | --- | --- |
 | Gold and XP graph, lead at 10 and 15 minutes | B | New per-minute storage (about 10 × 30 to 45 frames per match), ingestion change, one Riot call per stored match to backfill | The strongest next step: it answers "when was the game decided" |
 | Build order and skill order | B | New event storage, same backfill | Useful for self-review, second priority |
@@ -504,16 +504,18 @@ LGA-31 as proposed.
 | Deep link to an opened match | A | URL state next to pagination | Later, if sharing becomes a use case |
 | "Expand all" with a batch endpoint | A | A second endpoint | No use case yet |
 
-## Decisions for the owner
+## Owner decisions
 
-Each has a recommendation; an answer per ID is enough.
+The owner reviewed the data hierarchy, the wireframes and the performance
+trade-offs on 2026-12-23 and accepted every recommendation. A later change to
+one of these is a new owner decision, recorded here.
 
-| ID | Question | Recommendation | Alternatives |
+| ID | Question | Decision | Not chosen |
 | --- | --- | --- | --- |
-| D1 | Scope of the first release | Tier A only, the four tabs above | Scoreboard only (smaller); or add one tier B part now, which adds a migration, an ingestion change and a backfill |
-| D2 | How a match opens | Chevron button plus a click on the row background; several open at once; reset on page, filter, search or player change | Button only; or one open at a time |
+| D1 | Scope of the first release | Tier A only, the four tabs above | Scoreboard only; adding a tier B part now, with its migration, ingestion change and backfill |
+| D2 | How a match opens | Chevron button plus a click on the row background; several open at once; reset on page, filter, search or player change | Button only; one open at a time |
 | D3 | Team order in the scoreboard | The viewed player's team first | Always blue first |
-| D4 | Rank context | Stored snapshots only; an empty cell when none is stored | No rank at all; or a later background job that warms snapshots |
+| D4 | Rank context | Stored snapshots only; an empty cell when none is stored | No rank at all; a background job that warms snapshots (still open as a later ticket) |
 | D5 | ARAM | Scoreboard, Builds and a turrets-and-inhibitors Objectives tab; no Matchup | Scoreboard only for ARAM |
 | D6 | Performance score or MVP badge | None | A simple, clearly labelled heuristic |
 | D7 | Phone layout | Player cards, no sideways scrolling | A horizontally scrolling table |
