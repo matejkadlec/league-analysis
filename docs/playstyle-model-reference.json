@@ -1,0 +1,517 @@
+{
+  "model_version": "2.0",
+  "description": "Reference values of Playstyle model 2.0: per-game mean and standard deviation of every signal by role and rank band, and each signal's intraclass correlation and between-player standard deviation on the standardized scale. Aggregates only; see docs/playstyle-model.md.",
+  "source": {
+    "provider": "Riot Games API (LEAGUE-V4 and MATCH-V5)",
+    "platform": "EUN1",
+    "queue_id": 420,
+    "collected_on": "2026-12-23",
+    "first_game": "2026-07-07",
+    "last_game": "2026-12-23",
+    "patches": ["16.13", "16.14", "16.15", "16.16", "16.17", "16.18", "16.19", "16.20", "16.21", "16.22", "16.23", "16.24"],
+    "matches": 8380,
+    "reference_games": 75280,
+    "players_for_variance": 236,
+    "min_main_role_games_for_variance": 8,
+    "z_clip": 3.0
+  },
+  "bands": {
+    "IRON_BRONZE": ["IRON", "BRONZE"],
+    "SILVER_GOLD": ["SILVER", "GOLD"],
+    "PLATINUM_EMERALD": ["PLATINUM", "EMERALD"],
+    "DIAMOND_PLUS": ["DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"]
+  },
+  "signals": {
+    "control_wards": {
+      "value": "control wards bought per minute of game time",
+      "roles": {
+        "TOP": {
+          "icc": 0.4365, "icc_90_interval": [0.106, 0.587], "between_player_sd": 0.4233, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.0058042, "sd": 0.020851, "games": 2852},
+            "SILVER_GOLD": {"mean": 0.010501, "sd": 0.026432, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.01325, "sd": 0.030621, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.011488, "sd": 0.027457, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.6509, "icc_90_interval": [0.503, 0.724], "between_player_sd": 0.7302, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.012246, "sd": 0.039326, "games": 2739},
+            "SILVER_GOLD": {"mean": 0.025207, "sd": 0.05121, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.039438, "sd": 0.06052, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.041802, "sd": 0.060925, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.5277, "icc_90_interval": [0.35, 0.632], "between_player_sd": 0.5646, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.0074823, "sd": 0.025567, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.013214, "sd": 0.031104, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.018455, "sd": 0.037597, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.018134, "sd": 0.037013, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.4598, "icc_90_interval": [0.229, 0.572], "between_player_sd": 0.5014, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.0063644, "sd": 0.024525, "games": 2820},
+            "SILVER_GOLD": {"mean": 0.011567, "sd": 0.028891, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.014945, "sd": 0.034555, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.013293, "sd": 0.031958, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.4894, "icc_90_interval": [0.389, 0.577], "between_player_sd": 0.5784, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.077016, "sd": 0.1171, "games": 2828},
+            "SILVER_GOLD": {"mean": 0.13799, "sd": 0.1389, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.19953, "sd": 0.15163, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.27997, "sd": 0.16768, "games": 4870}
+          }
+        }
+      }
+    },
+    "ward_placing": {
+      "value": "wards placed per minute of game time",
+      "roles": {
+        "TOP": {
+          "icc": 0.4912, "icc_90_interval": [0.37, 0.57], "between_player_sd": 0.7, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.2706, "sd": 0.10291, "games": 2852},
+            "SILVER_GOLD": {"mean": 0.30253, "sd": 0.091945, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.31445, "sd": 0.091464, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.32033, "sd": 0.083722, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.5718, "icc_90_interval": [0.446, 0.656], "between_player_sd": 0.7347, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.26208, "sd": 0.12875, "games": 2739},
+            "SILVER_GOLD": {"mean": 0.26702, "sd": 0.13893, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.21975, "sd": 0.14836, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.16803, "sd": 0.13574, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.4451, "icc_90_interval": [0.312, 0.569], "between_player_sd": 0.6671, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.28474, "sd": 0.11894, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.32231, "sd": 0.1099, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.32824, "sd": 0.11436, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.30743, "sd": 0.10854, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.4992, "icc_90_interval": [0.406, 0.58], "between_player_sd": 0.734, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.27745, "sd": 0.10374, "games": 2820},
+            "SILVER_GOLD": {"mean": 0.30231, "sd": 0.095739, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.30254, "sd": 0.090985, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.2945, "sd": 0.083211, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.497, "icc_90_interval": [0.397, 0.572], "between_player_sd": 0.6702, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.65128, "sd": 0.26329, "games": 2828},
+            "SILVER_GOLD": {"mean": 0.77588, "sd": 0.26089, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.8842, "sd": 0.26022, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 1.0706, "sd": 0.2895, "games": 4870}
+          }
+        }
+      }
+    },
+    "ward_clearing": {
+      "value": "wards destroyed per minute of game time",
+      "roles": {
+        "TOP": {
+          "icc": 0.1279, "icc_90_interval": [0.0646, 0.176], "between_player_sd": 0.325, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.014918, "sd": 0.027939, "games": 2852},
+            "SILVER_GOLD": {"mean": 0.028222, "sd": 0.037086, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.036309, "sd": 0.043386, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.045162, "sd": 0.050577, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.2297, "icc_90_interval": [0.161, 0.286], "between_player_sd": 0.4574, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.037077, "sd": 0.052052, "games": 2739},
+            "SILVER_GOLD": {"mean": 0.068478, "sd": 0.073666, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.10452, "sd": 0.083695, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.13158, "sd": 0.098435, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.1153, "icc_90_interval": [0.0716, 0.159], "between_player_sd": 0.3192, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.016121, "sd": 0.027969, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.030739, "sd": 0.03945, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.043157, "sd": 0.047362, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.059106, "sd": 0.058809, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.1588, "icc_90_interval": [0.0944, 0.225], "between_player_sd": 0.3605, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.030404, "sd": 0.041412, "games": 2820},
+            "SILVER_GOLD": {"mean": 0.050004, "sd": 0.05246, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.067211, "sd": 0.062224, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.086486, "sd": 0.072146, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.34, "icc_90_interval": [0.235, 0.413], "between_player_sd": 0.5978, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.094645, "sd": 0.096645, "games": 2828},
+            "SILVER_GOLD": {"mean": 0.16336, "sd": 0.11743, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.20933, "sd": 0.11845, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.23945, "sd": 0.12348, "games": 4870}
+          }
+        }
+      }
+    },
+    "farming": {
+      "value": "lane minions plus neutral monsters killed per minute of game time",
+      "roles": {
+        "TOP": {
+          "icc": 0.3095, "icc_90_interval": [0.204, 0.413], "between_player_sd": 0.5559, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 5.6842, "sd": 1.4416, "games": 2852},
+            "SILVER_GOLD": {"mean": 6.2808, "sd": 1.3688, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 6.7794, "sd": 1.3168, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 7.2937, "sd": 1.2833, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.2694, "icc_90_interval": [0.186, 0.341], "between_player_sd": 0.468, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 5.7192, "sd": 1.2779, "games": 2739},
+            "SILVER_GOLD": {"mean": 6.1725, "sd": 1.2252, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 6.6215, "sd": 1.188, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 7.1716, "sd": 1.2257, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.263, "icc_90_interval": [0.182, 0.33], "between_player_sd": 0.5114, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 5.4912, "sd": 1.369, "games": 2689},
+            "SILVER_GOLD": {"mean": 6.0301, "sd": 1.3273, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 6.6439, "sd": 1.2625, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 7.2908, "sd": 1.2075, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.3252, "icc_90_interval": [0.226, 0.404], "between_player_sd": 0.5751, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 5.5132, "sd": 1.3403, "games": 2820},
+            "SILVER_GOLD": {"mean": 6.3742, "sd": 1.2231, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 7.1297, "sd": 1.1858, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 7.764, "sd": 1.1551, "games": 4907}
+          }
+        }
+      }
+    },
+    "damage_share": {
+      "value": "damage dealt to champions divided by the team's total",
+      "roles": {
+        "TOP": {
+          "icc": 0.1706, "icc_90_interval": [0.0919, 0.248], "between_player_sd": 0.4149, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.2282, "sd": 0.082271, "games": 2852},
+            "SILVER_GOLD": {"mean": 0.22435, "sd": 0.073017, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.22386, "sd": 0.070215, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.22032, "sd": 0.066778, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.08879, "icc_90_interval": [0.0501, 0.134], "between_player_sd": 0.2709, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.17532, "sd": 0.069356, "games": 2739},
+            "SILVER_GOLD": {"mean": 0.18272, "sd": 0.0655, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.1866, "sd": 0.061633, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.19676, "sd": 0.062022, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.1363, "icc_90_interval": [0.0812, 0.191], "between_player_sd": 0.3647, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.23759, "sd": 0.080936, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.2369, "sd": 0.073415, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.23521, "sd": 0.066791, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.23881, "sd": 0.065561, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.1829, "icc_90_interval": [0.122, 0.24], "between_player_sd": 0.4003, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.20915, "sd": 0.080606, "games": 2820},
+            "SILVER_GOLD": {"mean": 0.21979, "sd": 0.07672, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.23252, "sd": 0.076255, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.24156, "sd": 0.072534, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.414, "icc_90_interval": [0.268, 0.512], "between_player_sd": 0.6565, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.15284, "sd": 0.066628, "games": 2828},
+            "SILVER_GOLD": {"mean": 0.14014, "sd": 0.061467, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.11843, "sd": 0.058206, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.10167, "sd": 0.046818, "games": 4870}
+          }
+        }
+      }
+    },
+    "damage_taken_share": {
+      "value": "damage taken divided by the team's total",
+      "roles": {
+        "TOP": {
+          "icc": 0.2706, "icc_90_interval": [0.17, 0.349], "between_player_sd": 0.5361, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.24528, "sd": 0.058975, "games": 2852},
+            "SILVER_GOLD": {"mean": 0.2435, "sd": 0.058053, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.24579, "sd": 0.05733, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.23944, "sd": 0.054671, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.3067, "icc_90_interval": [0.222, 0.377], "between_player_sd": 0.5517, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.22977, "sd": 0.045932, "games": 2739},
+            "SILVER_GOLD": {"mean": 0.2327, "sd": 0.04543, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.23156, "sd": 0.046461, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.23522, "sd": 0.046461, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.2801, "icc_90_interval": [0.194, 0.356], "between_player_sd": 0.5429, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.18952, "sd": 0.043386, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.18618, "sd": 0.043198, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.18624, "sd": 0.04242, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.1903, "sd": 0.044097, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.226, "icc_90_interval": [0.141, 0.3], "between_player_sd": 0.4446, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.16573, "sd": 0.035431, "games": 2820},
+            "SILVER_GOLD": {"mean": 0.16634, "sd": 0.035437, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.16908, "sd": 0.036078, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.17126, "sd": 0.037341, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.2434, "icc_90_interval": [0.149, 0.322], "between_player_sd": 0.453, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.16975, "sd": 0.049325, "games": 2828},
+            "SILVER_GOLD": {"mean": 0.1717, "sd": 0.048332, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.1659, "sd": 0.043386, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.16329, "sd": 0.041356, "games": 4870}
+          }
+        }
+      }
+    },
+    "death_share": {
+      "value": "deaths divided by the team's deaths; games without a team death are skipped",
+      "roles": {
+        "TOP": {
+          "icc": 0.1989, "icc_90_interval": [0.105, 0.279], "between_player_sd": 0.4714, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.19756, "sd": 0.085896, "games": 2851},
+            "SILVER_GOLD": {"mean": 0.19651, "sd": 0.079285, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.20251, "sd": 0.080396, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.20354, "sd": 0.090971, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.1841, "icc_90_interval": [0.127, 0.243], "between_player_sd": 0.4268, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.18951, "sd": 0.074748, "games": 2738},
+            "SILVER_GOLD": {"mean": 0.18725, "sd": 0.069032, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.1816, "sd": 0.069405, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.1785, "sd": 0.074867, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.1717, "icc_90_interval": [0.117, 0.225], "between_player_sd": 0.4125, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.20237, "sd": 0.082357, "games": 2688},
+            "SILVER_GOLD": {"mean": 0.20404, "sd": 0.077953, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.20136, "sd": 0.07723, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.20059, "sd": 0.084131, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.1344, "icc_90_interval": [0.0861, 0.184], "between_player_sd": 0.3436, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.2125, "sd": 0.083306, "games": 2819},
+            "SILVER_GOLD": {"mean": 0.21175, "sd": 0.074624, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.21169, "sd": 0.073668, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.21625, "sd": 0.08115, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.189, "icc_90_interval": [0.125, 0.243], "between_player_sd": 0.4354, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.19547, "sd": 0.077727, "games": 2827},
+            "SILVER_GOLD": {"mean": 0.2003, "sd": 0.073221, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.20023, "sd": 0.074351, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.20051, "sd": 0.079009, "games": 4870}
+          }
+        }
+      }
+    },
+    "objective_share": {
+      "value": "damage dealt to objectives divided by the team's total",
+      "roles": {
+        "TOP": {
+          "icc": 0.0998, "icc_90_interval": [0.0493, 0.13], "between_player_sd": 0.3047, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.20866, "sd": 0.11906, "games": 2852},
+            "SILVER_GOLD": {"mean": 0.20488, "sd": 0.11648, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.20023, "sd": 0.11343, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.19446, "sd": 0.11559, "games": 5150}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.1399, "icc_90_interval": [0.0747, 0.193], "between_player_sd": 0.3654, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.39028, "sd": 0.15539, "games": 2739},
+            "SILVER_GOLD": {"mean": 0.39247, "sd": 0.14671, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.39429, "sd": 0.14169, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.40329, "sd": 0.14956, "games": 4785}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.1786, "icc_90_interval": [0.106, 0.245], "between_player_sd": 0.3854, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.1677, "sd": 0.10721, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.16725, "sd": 0.1002, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.15957, "sd": 0.094488, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.16169, "sd": 0.10643, "games": 4792}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.09733, "icc_90_interval": [0.0495, 0.14], "between_player_sd": 0.2979, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.17251, "sd": 0.10424, "games": 2820},
+            "SILVER_GOLD": {"mean": 0.18084, "sd": 0.10032, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.19617, "sd": 0.10719, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.19804, "sd": 0.1076, "games": 4906}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.1968, "icc_90_interval": [0.0927, 0.291], "between_player_sd": 0.4014, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.06464, "sd": 0.05465, "games": 2828},
+            "SILVER_GOLD": {"mean": 0.055306, "sd": 0.043585, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.048162, "sd": 0.039767, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.040369, "sd": 0.038824, "games": 4870}
+          }
+        }
+      }
+    },
+    "early_fights": {
+      "value": "challenges.takedownsFirstXMinutes; games without the field are skipped",
+      "roles": {
+        "TOP": {
+          "icc": 0.16, "icc_90_interval": [0.0774, 0.228], "between_player_sd": 0.3973, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 3.317, "sd": 2.4503, "games": 2852},
+            "SILVER_GOLD": {"mean": 3.3653, "sd": 2.349, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 3.4704, "sd": 2.3076, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 3.4407, "sd": 2.3364, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.05975, "icc_90_interval": [0.0212, 0.0894], "between_player_sd": 0.2443, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 4.9613, "sd": 2.796, "games": 2739},
+            "SILVER_GOLD": {"mean": 5.4834, "sd": 2.8281, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 5.8615, "sd": 2.8396, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 6.2064, "sd": 2.9911, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.1284, "icc_90_interval": [0.0805, 0.174], "between_player_sd": 0.3597, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 4.3998, "sd": 2.9373, "games": 2689},
+            "SILVER_GOLD": {"mean": 4.4674, "sd": 2.8136, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 4.6678, "sd": 2.8617, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 4.7968, "sd": 2.8698, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.06413, "icc_90_interval": [0.022, 0.106], "between_player_sd": 0.2508, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 5.6465, "sd": 3.5407, "games": 2820},
+            "SILVER_GOLD": {"mean": 5.8813, "sd": 3.3622, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 5.825, "sd": 3.2969, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 5.5892, "sd": 3.1976, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.08372, "icc_90_interval": [0.028, 0.131], "between_player_sd": 0.2856, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 5.7129, "sd": 3.3794, "games": 2828},
+            "SILVER_GOLD": {"mean": 6.1244, "sd": 3.286, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 6.4311, "sd": 3.3493, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 6.6388, "sd": 3.3385, "games": 4870}
+          }
+        }
+      }
+    },
+    "kill_participation": {
+      "value": "kills plus assists divided by the team's kills; games without a team kill are skipped",
+      "roles": {
+        "TOP": {
+          "icc": 0.1005, "icc_90_interval": [0.0538, 0.141], "between_player_sd": 0.3155, "players": 38,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.34558, "sd": 0.1497, "games": 2851},
+            "SILVER_GOLD": {"mean": 0.3474, "sd": 0.13479, "games": 3709},
+            "PLATINUM_EMERALD": {"mean": 0.35071, "sd": 0.137, "games": 3684},
+            "DIAMOND_PLUS": {"mean": 0.35316, "sd": 0.14305, "games": 5151}
+          }
+        },
+        "JUNGLE": {
+          "icc": 0.05397, "icc_90_interval": [0.0178, 0.0836], "between_player_sd": 0.2262, "players": 43,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.42303, "sd": 0.14768, "games": 2738},
+            "SILVER_GOLD": {"mean": 0.44959, "sd": 0.14115, "games": 3678},
+            "PLATINUM_EMERALD": {"mean": 0.46729, "sd": 0.13443, "games": 3733},
+            "DIAMOND_PLUS": {"mean": 0.50956, "sd": 0.14321, "games": 4786}
+          }
+        },
+        "MIDDLE": {
+          "icc": 0.0969, "icc_90_interval": [0.0442, 0.149], "between_player_sd": 0.3222, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.4158, "sd": 0.14873, "games": 2689},
+            "SILVER_GOLD": {"mean": 0.42337, "sd": 0.14038, "games": 3819},
+            "PLATINUM_EMERALD": {"mean": 0.42522, "sd": 0.1364, "games": 3778},
+            "DIAMOND_PLUS": {"mean": 0.43745, "sd": 0.14326, "games": 4793}
+          }
+        },
+        "BOTTOM": {
+          "icc": 0.06967, "icc_90_interval": [0.0217, 0.121], "between_player_sd": 0.2567, "players": 48,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.43901, "sd": 0.15395, "games": 2819},
+            "SILVER_GOLD": {"mean": 0.45308, "sd": 0.1422, "games": 3455},
+            "PLATINUM_EMERALD": {"mean": 0.46084, "sd": 0.1436, "games": 3708},
+            "DIAMOND_PLUS": {"mean": 0.47217, "sd": 0.14671, "games": 4907}
+          }
+        },
+        "UTILITY": {
+          "icc": 0.09077, "icc_90_interval": [0.0447, 0.132], "between_player_sd": 0.3019, "players": 50,
+          "reference": {
+            "IRON_BRONZE": {"mean": 0.46451, "sd": 0.14247, "games": 2827},
+            "SILVER_GOLD": {"mean": 0.4923, "sd": 0.13441, "games": 3593},
+            "PLATINUM_EMERALD": {"mean": 0.51735, "sd": 0.13159, "games": 3688},
+            "DIAMOND_PLUS": {"mean": 0.56184, "sd": 0.13447, "games": 4870}
+          }
+        }
+      }
+    }
+  }
+}
