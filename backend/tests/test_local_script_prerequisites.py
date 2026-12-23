@@ -165,8 +165,17 @@ def test_test_sh_names_a_missing_postgresql_client_before_its_first_check(
     assert "Backend deterministic sync" not in result.stdout
 
 
+CLIENT_HINT = f"Install postgresql-client-{pinned_postgres_major()} and put it first"
+SERVER_HINT = "Start the server"
+
+
+def _stub_postgres_clients(sandbox: ScriptSandbox, version: str) -> None:
+    for client in ("pg_dump", "pg_restore", "psql"):
+        sandbox.stub(client, f"#!/bin/bash\necho '{client} (PostgreSQL) {version}'\n")
+
+
 def _check_validation_prerequisites(
-    sandbox: ScriptSandbox, port: str
+    sandbox: ScriptSandbox, port: str, password: str = "not-a-secret"
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "scripts/validate_migrations.py", "--prerequisites"],
@@ -175,7 +184,7 @@ def _check_validation_prerequisites(
             "PATH": sandbox.environment(sandbox.backend_record)["PATH"],
             "POSTGRES_DB": "league_analysis_sandbox",
             "POSTGRES_USER": "league_analysis_sandbox",
-            "POSTGRES_PASSWORD": "not-a-secret",
+            "POSTGRES_PASSWORD": password,
             "POSTGRES_HOST": "127.0.0.1",
             "POSTGRES_PORT": port,
             "DEBUG": "false",
@@ -193,27 +202,53 @@ def test_the_migration_validation_refuses_clients_of_another_major_version(
     sandbox: ScriptSandbox,
 ) -> None:
     pinned = pinned_postgres_major()
-    for client in ("pg_dump", "pg_restore", "psql"):
-        sandbox.stub(
-            client, f"#!/bin/bash\necho '{client} (PostgreSQL) {pinned - 2}.4'\n"
-        )
+    _stub_postgres_clients(sandbox, f"{pinned - 2}.4")
 
     result = _check_validation_prerequisites(sandbox, "5432")
 
     assert result.returncode == 1
     assert f"pg_dump must be PostgreSQL {pinned}" in result.stderr
+    assert CLIENT_HINT in result.stderr
+    assert SERVER_HINT not in result.stderr
+
+
+def test_the_migration_validation_names_a_missing_client(
+    sandbox: ScriptSandbox,
+) -> None:
+    _stub_postgres_clients(sandbox, f"{pinned_postgres_major()}.6")
+    sandbox.remove("pg_restore")
+
+    result = _check_validation_prerequisites(sandbox, "5432")
+
+    assert result.returncode == 1
+    assert "'pg_restore'" in result.stderr
+    assert CLIENT_HINT in result.stderr
+    assert SERVER_HINT not in result.stderr
+
+
+def test_the_migration_validation_does_not_blame_the_clients_for_a_missing_setting(
+    sandbox: ScriptSandbox,
+) -> None:
+    """An empty value, because an unset one is read from the developer's .env."""
+    _stub_postgres_clients(sandbox, f"{pinned_postgres_major()}.6")
+
+    result = _check_validation_prerequisites(sandbox, "5432", password="")
+
+    assert result.returncode == 1
+    assert "POSTGRES_PASSWORD" in result.stderr
     assert "POSTGRES_* from the environment, else from .env" in result.stderr
+    assert CLIENT_HINT not in result.stderr
 
 
 def test_the_migration_validation_names_an_unreachable_server_up_front(
     sandbox: ScriptSandbox,
 ) -> None:
-    pinned = pinned_postgres_major()
-    for client in ("pg_dump", "pg_restore", "psql"):
-        sandbox.stub(client, f"#!/bin/bash\necho '{client} (PostgreSQL) {pinned}.6'\n")
+    _stub_postgres_clients(sandbox, f"{pinned_postgres_major()}.6")
 
     result = _check_validation_prerequisites(sandbox, "1")
 
     assert result.returncode == 1
     assert "PostgreSQL is not ready for the migration validation" in result.stderr
     assert '"127.0.0.1", port 1 failed' in result.stderr
+    assert SERVER_HINT in result.stderr
+    assert CLIENT_HINT not in result.stderr
