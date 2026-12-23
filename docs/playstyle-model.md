@@ -568,8 +568,8 @@ signal behaves exactly as measured, by player share and number of games:
 | 0.10 | 21 | 0.70 | 12% | 93% | 1.1% |
 | 0.10 | 35 | 0.80 | 13% | 96% | 0.3% |
 
-With per-role constants no tag belongs to a role by construction. Share of
-sampled players with either tag of a signal, by main role:
+With per-role constants a signal's tags are no longer handed out by role. Share
+of sampled players with either tag of a signal, by main role:
 
 | Signal | Top | Jungle | Middle | Bottom | Support |
 | --- | --- | --- | --- | --- | --- |
@@ -586,9 +586,10 @@ sampled players with either tag of a signal, by main role:
 
 A zero is a signal that is not yet eligible for that role in a 25-game window;
 the games it needs are listed under [Which tags are
-shown](#which-tags-are-shown). What is left of the role differences is skew, not
-the rule: most top laners buy no control wards at all, so few of them can stand
-out from their peers. Compare the legacy ranges in the
+shown](#which-tags-are-shown). What is left of the role differences is skew:
+outside Support most players buy no control ward at all, so the only way to
+stand out there is to buy many, and the "less" tag cannot be reached ([Signals
+and tags](#signals-and-tags)). Compare the legacy ranges in the
 [inventory](#legacy-tag-inventory-and-verdicts), where one tag covers almost no
 player of one role and almost every player of another.
 
@@ -661,6 +662,18 @@ thresholds of the next section are the choices, and [Finding
 A game without the signal is skipped for it: a team with no kills has no kill
 participation, and `takedownsFirstXMinutes` is missing from some games. All
 inputs are columns or `advanced_stats` fields the application already stores.
+
+**A floor under the "less" tags.** No signal can go below zero, so a "less" tag
+can be reached only where the peer average lies far enough above zero. For every
+signal, role and rank band, the strength of a player whose value is zero in all
+50 games of a window was computed from the reference values. It is −1.0 or lower
+everywhere except for Control Wards in the Top, Jungle, Middle and Bottom roles,
+where it ends between −0.42 and −0.99 in every band. A value of zero is simply
+typical there: 61% to 81% of the reference games in those roles are games
+without a control ward purchase, against 24% for Support, and a rule about
+standing out has nothing to say about it. **No Control Wards is therefore a tag
+only a Support player can get.** In the sample, 9 Support players and no other
+player hold it.
 
 **Tooltips.** The legacy tooltip stated one average ("Averages 6.2 CS per
 minute."). The refined tooltip adds what it was compared with and how much data
@@ -910,3 +923,9 @@ owner decision, recorded here, and a new model version where
 | 6 | Labels and tooltips | The copy in [Signals and tags](#signals-and-tags). Renaming a label does not change the model. | – |
 | 7 | Storage | Compute on read; store nothing; retire the legacy path in LGA-34. | – |
 | 8 | Further modules in LGA-34 | None. | – |
+
+**Noted after the approval.** The independent review of this document found
+that, with the measured reference values, No Control Wards cannot be reached
+outside the Support role ([Signals and tags](#signals-and-tags)). The rule and
+the catalog are as approved, and the card behaves the same however the tag is
+described; decision 1 is to be read with this consequence.
