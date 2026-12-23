@@ -67,7 +67,7 @@ const page1 = <T>(items: T[]) => ({
   pages: 1,
 });
 
-async function installAdminPagesMocks(page: Page): Promise<void> {
+export async function installAdminPagesMocks(page: Page): Promise<void> {
   await seedAuthenticatedSession(page);
   await blockUpstreamRequests(page);
   await page.route("**/api/v1/**", async (route) => {
