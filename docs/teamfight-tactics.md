@@ -1,12 +1,13 @@
 # Teamfight Tactics: Ranked and Normal Support (LGA-60)
 
-> **Status:** Proposal awaiting the owner's approval (LGA-60, written
-> 2026-12-23). Nothing in this document is implemented. Every recommendation
-> listed under [Owner decisions](#owner-decisions) is a proposal until he
-> approves it; LGA-61 starts only after that.
+> **Status:** Owner-approved LGA-60 contract (2026-12-23). Nothing in this
+> document is implemented yet. The owner's choices are recorded under
+> [Owner decisions](#owner-decisions). The match contract is Riot's documented
+> one until the fixtures are captured
+> ([What was verified](#what-was-verified-and-how)).
 >
-> **Authority:** Once approved, this document is the first-release contract for
-> Teamfight Tactics (TFT) support. It changes no runtime behavior by itself.
+> **Authority:** This document is the first-release contract for Teamfight
+> Tactics (TFT) support. It changes no runtime behavior by itself.
 > Code, tests and the reviewed Alembic revisions become the mechanical
 > authority when the implementation tickets land, and the durable parts move
 > into [`riot-api.md`](riot-api.md), [`database.md`](database.md) and
@@ -204,7 +205,7 @@ the owner's note on LGA-60, only the new format is supported.
   `itemNames` equal these static ids under the new client. The legacy client
   used `TFT16_Ahri`-style ids. This is the largest open point of the analysis.
 
-**Proposed handling**
+**Handling**
 
 1. The frontend loads the three catalogues it needs (units, traits, items)
    server-side, at the Data Dragon version the root layout already resolves,
@@ -321,7 +322,7 @@ no gameplay write from a test run ([`jobs.md`](jobs.md)).
 | Player update | The Update control on the TFT page runs the TFT fetcher and then the Player Updater for that one PUUID, through the existing `jobs.player_sync_runs` run with a scope; League's Update stays as it is. One active run per PUUID remains the rule, with the same status codes |
 | Couplings to change together | The native enum `jobs.job_type_enum` (a revision), the job registries, the maintenance lists `RIOT_WRITER_JOB_TYPES` and `RIOT_WRITER_TABLES`, the cleanse command's table list, and the frontend's job-type enum, which rejects an unknown type and would break the Jobs page |
 
-## Database proposal
+## Database
 
 ### Reuse versus separation
 
@@ -329,7 +330,7 @@ no gameplay write from a test run ([`jobs.md`](jobs.md)).
 | --- | --- | --- |
 | A. TFT rows in `core.matches` and `core.match_participants` with a game column | **Rejected** | A TFT participant shares almost no column with a League one (placement, units and traits against team, lane, K/D/A and items), the team and lane CHECKs would have to be loosened, and the match reads apply no queue filter when none is passed, so TFT rows would surface in League pages |
 | B. `tft_`-prefixed tables in `core` | Workable | No new schema, but the boundary is a naming habit, and `core` already mixes gameplay, analyses and credentials |
-| C. A PostgreSQL schema `tft` | **Recommended** (D2) | A boundary the database enforces by name: a League query cannot reach a TFT table by accident, the cleanse and interlock lists are easy to audit, and the feature can be removed as a whole. Whole-database backups and the restore rehearsal cover it with no configuration |
+| C. A PostgreSQL schema `tft` | **Chosen** (D2) | A boundary the database enforces by name: a League query cannot reach a TFT table by accident, the cleanse and interlock lists are easy to audit, and the feature can be removed as a whole. Whole-database backups and the restore rehearsal cover it with no configuration |
 | TFT ranks in `core.player_leagues` | **Rejected** | Its key is (`puuid`, `created_at`) with no queue, its CHECK lists League's two ladders, and League's per-match LP evidence is derived from the snapshots around a match. A second game there would make that logic depend on every reader naming its queue |
 
 Shared on purpose: `core.players` (identity), `auth.user_tracked_players`
@@ -506,7 +507,7 @@ Counting rules:
 | Risk | The page gets long | The sidebar fills with one game's pages | A second brand for a feature that may stay small; the gold accents are hard-coded per component, so a per-game look is its own project |
 | Fits when | TFT is a profile and a match list | TFT's match list outgrows a card | TFT has three or more pages of its own |
 
-### Recommendation: staged (D5)
+### Decision: staged (D5)
 
 1. **Now, A1.** One item, one page. Seven cards with the existing right-edge
    quick navigation (`SectionQuickNavigation`, LGA-70) and no new navigation
@@ -700,11 +701,11 @@ exists, and the first look at the page shows real history.
 
 ## Owner decisions
 
-Pending. The owner has not reviewed this document yet; the column
-"Recommended" is the analysis' proposal, and a row becomes a decision only when
-he approves it.
+The owner reviewed the Riot findings, the data model, the navigation options
+and the card set on 2026-12-23 and accepted every recommendation. A later change
+to one of these is a new owner decision, recorded here.
 
-| ID | Question | Recommended | Not chosen |
+| ID | Question | Decision | Not chosen |
 | --- | --- | --- | --- |
 | D1 | Scope of the first release | Ranked (`1100`) and Normal (`1090`), Set 19 onward, the `RANKED_TFT` ladder only | Double Up now; backfilling older sets |
 | D2 | Where TFT data lives | A new PostgreSQL schema `tft`; identity, tracking and jobs shared | `tft_` tables in `core`; TFT rows in the League tables |
@@ -716,19 +717,19 @@ he approves it.
 | D8 | Terminology | The table above: "Teamfight Tactics", win is first place, top four separate, units, traits, stars, set | "TFT Profile"; top four as a win |
 | D9 | Static data | Loaded from Data Dragon at runtime with a fallback tile; one recorded version per finished set | Vendored per set; stored in PostgreSQL |
 
-Two actions only the owner can take, independent of the decisions:
+Two things stay with the owner and were not part of the approval:
 
 1. Update the product's description in Riot's Developer Portal to mention
    Teamfight Tactics before the feature runs in production.
-2. Choose where the fixture capture runs: on his machine, or in a cloud
-   session after its environment gets a credential for the regional Riot host.
+2. The fixture capture runs on his machine. A cloud session can take it over
+   only after he gives its environment a credential for the regional Riot
+   host.
 
 ## Guidance for the follow-on tickets
 
-LGA-61 is refined from this document once it is approved. The proposed split
-follows [Implementation order](#implementation-order): a capture ticket that
-blocks the rest, LGA-61 as the backend ticket, and a frontend ticket blocked by
-it.
+LGA-61 is refined from this document. The split follows
+[Implementation order](#implementation-order): a capture ticket that blocks the
+rest, LGA-61 as the backend ticket, and a frontend ticket blocked by it.
 
 **Capture**
 
