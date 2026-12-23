@@ -46,10 +46,11 @@ and backend rules from [`../../AGENTS.md`](../../AGENTS.md).
   Riot preflight/work begins. Preserve its explicit lifecycle states, one-active-
   run-per-PUUID database constraint, exact-run cancellation, the worker lease
   (one live worker per run across processes), the participant samples a
-  resumed worker restores, and shared rate-limiter/maintenance boundaries. Any `AuthenticationError` or
-  `ForbiddenError`, including during optional cache filling, must terminate with
-  `error_code=RIOT_API_KEY_INVALID` so the shared frontend credential warning
-  survives the background-run HTTP 200 polling boundary.
+  resumed worker restores, and shared rate-limiter/maintenance boundaries. Any
+  `AuthenticationError`, including during optional cache filling, must terminate
+  with `error_code=RIOT_API_KEY_INVALID` so the shared frontend credential
+  warning survives the background-run HTTP 200 polling boundary. A
+  `ForbiddenError` is one refused request and never a key failure.
 - Settings exposes the same backend-owned credential source, status, and health
   revision to admins and non-admins. Job history and browser memory are never
   credential-health authority; all effective provider clients must use the

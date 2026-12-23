@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db_session import rollback_quietly
 from app.core.riot_api.errors import (
     AuthenticationError,
-    ForbiddenError,
     NotFoundError,
     RateLimitError,
     RiotAPIError,
@@ -39,7 +38,7 @@ def _rate_limit_retry_after(error: RateLimitError) -> int:
 
 
 def _should_reraise_riot_error(error: RiotAPIError, *, required: bool) -> bool:
-    return isinstance(error, (AuthenticationError, ForbiddenError)) or required
+    return isinstance(error, AuthenticationError) or required
 
 
 def _raise_if_retries_exhausted(*, required: bool) -> None:

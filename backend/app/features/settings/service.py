@@ -182,10 +182,12 @@ class SettingsService:
     ) -> SettingValidationResponse:
         """Test API key by making request to Riot API."""
         try:
-            test_url = client.endpoints.account_by_riot_id("Jim Morioriarty", "EUN1")
-            logger.info("riot_api_key_validation_attempt", test_url=test_url)
+            logger.info(
+                "riot_api_key_validation_attempt",
+                test_url=client.credential_probe_url,
+            )
 
-            response = await client.probe_credentials(test_url)
+            response = await client.probe_credentials()
 
             logger.info(
                 "riot_api_key_validated",

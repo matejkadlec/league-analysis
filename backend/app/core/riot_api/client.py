@@ -1,6 +1,7 @@
 """Riot API HTTP client with proper rate limiting, error handling, and authentication."""
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -58,6 +59,17 @@ from .models import (
 from .rate_limiter import RateLimiter
 
 logger = structlog.get_logger(__name__)
+
+# The request that proves a key: Settings accepts a new key on its answer, and
+# a 403 from any other route is re-checked against it. The account need not
+# exist, because a 404 is an authenticated answer too.
+_PROBE_GAME_NAME = "Jim Morioriarty"
+_PROBE_TAG_LINE = "EUN1"
+
+# How long one accepted re-check answers for the 403s that follow it. A route
+# Riot withdrew from this key type refuses every player of a run, and each
+# refusal would otherwise spend a second request of the shared budget.
+_KEY_RECHECK_SECONDS = 60.0
 
 # Any value a Riot JSON response can hold. Declaring a local as `JSONValue`
 # before an `isinstance` chain keeps each narrowing step a *known* type, which
@@ -129,6 +141,9 @@ class RiotAPIClient:
 
         self.session = None
         self._session_lock = asyncio.Lock()
+
+        self._key_recheck_lock = asyncio.Lock()
+        self._key_accepted_until = 0.0
 
         # Consumed by the job layer's execution log, not by any request path.
         self._api_calls: list[APICallRecord] = []
@@ -333,7 +348,11 @@ class RiotAPIClient:
             self.request_callback("requests_made", 1)
 
         try:
-            await self._record_credential_health(response.status_code, evidence_at)
+            await self._record_credential_health(
+                response.status_code,
+                evidence_at,
+                on_probe_route=url == self.credential_probe_url,
+            )
             self.rate_limiter.update_limits(response.headers, url, method)
 
             if response.status_code != 200:
@@ -354,14 +373,18 @@ class RiotAPIClient:
             await response.aclose()
 
     async def _record_credential_health(
-        self, status_code: int, evidence_at: datetime
+        self, status_code: int, evidence_at: datetime, *, on_probe_route: bool
     ) -> None:
-        """Record only responses that prove credential acceptance or rejection."""
+        """Record only responses that prove credential acceptance or rejection.
+
+        A 403 proves a rejection on the probe route alone: any other route may
+        refuse a valid key.
+        """
         if self.credential_health_callback is None:
             return
         if 200 <= status_code < 300 or status_code == 404:
             status = RiotCredentialStatus.VALID
-        elif status_code in {401, 403}:
+        elif status_code == 401 or (status_code == 403 and on_probe_route):
             status = RiotCredentialStatus.INVALID
         else:
             return
@@ -432,8 +455,61 @@ class RiotAPIClient:
             Response data as dictionary or list
 
         Raises:
-            RiotAPIError: For API errors
+            AuthenticationError: Riot rejects the key, a re-checked 403 included
+            ForbiddenError: Riot refuses this request only
+            RiotAPIError: For other API errors
         """
+        try:
+            return await self._send_request(url, method, retry_on_failure)
+        except ForbiddenError as error:
+            if await self._riot_rejects_the_key():
+                raise AuthenticationError(
+                    "Riot rejected the API key", status_code=error.status_code
+                ) from error
+            logger.warning(
+                "riot_request_forbidden",
+                endpoint=self._extract_endpoint_path(url),
+            )
+            raise
+
+    async def _riot_rejects_the_key(self) -> bool:
+        """Re-check the key after a 403, which alone does not say who is at fault.
+
+        Riot answers 403 for an expired key, but also for a route the key is
+        not entitled to and for a private match. An answer that proves nothing
+        (a 429, a 5xx, a timeout) leaves the key as it was.
+        """
+        async with self._key_recheck_lock:
+            if time.monotonic() < self._key_accepted_until:
+                return False
+            self._record_api_call(
+                ACCOUNT_BY_RIOT_ID,
+                Region.EUROPE.value,
+                {"gameName": _PROBE_GAME_NAME, "tagLine": _PROBE_TAG_LINE},
+            )
+            try:
+                await self.probe_credentials()
+            except AuthenticationError, ForbiddenError:
+                return True
+            except NotFoundError:
+                pass
+            except RiotAPIError as error:
+                logger.warning(
+                    "riot_key_recheck_inconclusive",
+                    error_type=type(error).__name__,
+                    status_code=error.status_code,
+                )
+                return False
+            self._key_accepted_until = time.monotonic() + _KEY_RECHECK_SECONDS
+            return False
+
+    async def _send_request(
+        self,
+        url: str,
+        method: str,
+        retry_on_failure: bool,
+    ) -> dict[str, Any] | list[Any]:
+        """Send one request under the rate limiter and the retry policy."""
         await self.start_session()
 
         if self.session is None:
@@ -482,14 +558,23 @@ class RiotAPIClient:
                 )
             raise
 
-    async def probe_credentials(self, url: str) -> object:
+    @property
+    def credential_probe_url(self) -> str:
+        """The known-good route, on one host whatever region the client serves."""
+        return self.endpoints.account_by_riot_id(
+            _PROBE_GAME_NAME, _PROBE_TAG_LINE, Region.EUROPE
+        )
+
+    async def probe_credentials(self) -> object:
         """Send one un-retried GET purely to observe whether Riot accepts the key.
 
-        Credential validation cares only about the status Riot answers with, so
-        retrying would turn an expired key into three pointless calls against a
-        limit the rest of the app is sharing.
+        Only the status matters, so a retry would turn an expired key into three
+        pointless calls against the shared limit. A 403 raises as it is: this
+        is the re-check, with nothing left to re-check it against.
         """
-        return await self._make_request(url, method="GET", retry_on_failure=False)
+        return await self._send_request(
+            self.credential_probe_url, "GET", retry_on_failure=False
+        )
 
     def _extract_endpoint_path(self, url: str) -> str:
         """Extract endpoint path from URL for rate limiting."""

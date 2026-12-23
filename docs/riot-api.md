@@ -134,8 +134,8 @@ keeps refusing both ids.
 
 ACCOUNT-V1 has fewer regional clusters than MATCH-V5: `americas`, `asia` and
 `europe`, each returning the same account, while MATCH-V5 also has `sea` for
-OC1, SG2, TW2 and VN2. Riot answers an account request on `sea` with 403, which
-credential health would record as a rejected key (LGA-116). The ACCOUNT-V1 URL
+OC1, SG2, TW2 and VN2. Riot answers an account request on `sea` with 403, so
+the lookup fails however good the key is (LGA-116). The ACCOUNT-V1 URL
 builders in `endpoints.py` therefore resolve their own cluster through
 `get_account_region()`, which sends `sea` to `asia`, so no caller can build an
 account URL on `sea` even when it holds a MATCH-V5 region;
@@ -160,13 +160,35 @@ older generation cannot overwrite the new state. Within a generation,
 request-start timestamps prevent a slow old response from overwriting newer
 evidence.
 
-Direct Riot `2xx` responses and authenticated `404` responses prove `valid`.
-Direct Riot `401` and `403` responses prove `invalid`. `400`, `429`, `5xx`,
-timeouts, connection failures, cached data, local database reads, accepted
-background work, and completed polling responses are neutral. All effective
-runtime clients must be created with `create_tracked_riot_api_client()` (or the
-FastAPI dependency that uses it); the candidate-key validation call before a
-save is deliberately separate.
+Direct Riot `2xx` responses and authenticated `404` responses prove `valid`. A
+direct Riot `401` proves `invalid`. `400`, `429`, `5xx`, timeouts, connection
+failures, cached data, local database reads, accepted background work, and
+completed polling responses are neutral.
+
+**A `403` is re-checked before it says anything about the key (LGA-110).** Riot
+answers `403` for an expired key, but also for a route the key may not call, a
+wrong host and a private match, so one such answer used to mark a key invalid
+seconds after Settings had validated it. On a `403` the client
+(`backend/app/core/riot_api/client.py`) sends the request Settings validates a
+new key with, once and without a retry:
+
+- **It is refused too (`401` or `403`):** the key is `invalid`. The original
+  call raises `AuthenticationError`, which ends a job or an analysis with
+  `RIOT_API_KEY_INVALID` and shows the banner.
+- **It is answered (`2xx` or `404`):** the key is `valid`. The original call
+  raises `ForbiddenError`, an ordinary failure of that one request: a warning
+  on the player or the match, and the run goes on. The answer holds for 60
+  seconds per client, so a route Riot withdrew does not double the requests of
+  a run.
+- **It proves nothing (`429`, `5xx`, a timeout):** the stored health stays as
+  it was, and the original call raises `ForbiddenError`.
+
+Only `AuthenticationError` is a statement about the key. Never treat
+`ForbiddenError` or a bare `403` as one.
+
+All effective runtime clients must be created with
+`create_tracked_riot_api_client()` (or the FastAPI dependency that uses it); the
+candidate-key validation call before a save is deliberately separate.
 
 A credential's identity is its row id, so replacing the key always produces a
 new identity and resets stale evidence. No key hash, prefix, suffix, or other
@@ -186,7 +208,11 @@ Both admin and non-admin headers read `/api/v1/settings/service-status`.
 Browser refresh, another tab, polling, and exact invalid-key lifecycle signals
 therefore converge on the same durable backend state. Dismissal identifiers use
 the safe health revision, so dismissing one incident cannot suppress a later
-one.
+one. A saved key, like an invalid-key signal, is also posted to the browser's
+other tabs over a `BroadcastChannel`
+(`frontend/lib/core/riot/riot-credential-health-events.ts`), so their banners
+follow at once instead of at the next 15-second poll. The message carries no
+state: each tab asks the backend again.
 
 Background Matchmaking Analysis calls cannot return the original Riot `401` or
 `403` on the already-completed start request. Instead, they persist
@@ -302,7 +328,9 @@ be "fixed" away:
   provider-visible matches are stored automatically; when none have been
   returned, Match History names the Match-V5 availability boundary instead of
   implying the player did not play the mode. Local client state and logs are
-  diagnostic evidence only and are **never an ingestion source**.
+  diagnostic evidence only and are **never an ingestion source**. A known
+  Mayhem match ID that Riot refuses with `403` is a warning on that match and
+  never a rejected key ([section 2](#2-credential-precedence-and-health-authority)).
 
 ### Endpoint ownership note
 
@@ -331,9 +359,13 @@ with the result.
 - **Allowlist decision (owner, 2026-11-16, LGA-120):** Ranked 5s (710) and
   Arena (1700, 1710, 1740 Bravery Arena, 1750 Arena 3x6) are catalogued and
   labelled but not synced; Arena has no 5v5 teams (`teamId` is strictly
-  100/200), so adding it is design work, not an id. ARAM: Mayhem (2400) stays
-  synced, and its variant 2450 joins the allowlist only once MATCH-V5 returns
-  Mayhem matches (LGA-121).
+  100/200), so adding it is design work, not an id.
+- **ARAM: Mayhem decision (owner, 2026-11-16, LGA-121):** 2400 stays in the
+  allowlist and in the queue filter although MATCH-V5 returns no Mayhem match
+  today, so the matches arrive by themselves once Riot releases them; until
+  then the filter's empty state explains the gap. The accepted cost is one
+  match-list request per tracked player per Match Fetcher run. The variant 2450
+  joins the allowlist only once MATCH-V5 returns Mayhem matches.
 - **Catalogue against Riot's list:** `backend/tests/test_queue_catalogue.py`
   holds `QueueType` to a vendored copy of the official `queues.json`
   (`backend/tests/fixtures/riot_queues_<date>.json`). Every queue that list

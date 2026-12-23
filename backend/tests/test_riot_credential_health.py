@@ -6,8 +6,10 @@ from typing import cast
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from conftest import RiotClientFactory
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.riot_api import client as client_module
 from app.core.riot_api.client import RiotAPIClient
 from app.core.riot_api.credential_health import (
     RiotAPIKey,
@@ -17,10 +19,16 @@ from app.core.riot_api.credential_health import (
     _replace_generation,
     apply_riot_credential_evidence,
 )
-from app.core.riot_api.errors import RateLimitError
+from app.core.riot_api.errors import (
+    AuthenticationError,
+    ForbiddenError,
+    RateLimitError,
+)
 from app.features.settings import service as settings_service_module
 from app.features.settings.schemas import SettingUpdate
 from app.features.settings.service import SettingsService
+
+_MATCH_URL = "https://europe.api.riotgames.com/lol/match/v5/matches/EUN1_1"
 
 
 def _health(
@@ -109,12 +117,11 @@ async def test_only_provider_acceptance_or_rejection_changes_health() -> None:
     )
     observed_at = datetime(2026, 8, 11, tzinfo=UTC)
 
-    for status_code in (200, 204, 404):
-        await client._record_credential_health(status_code, observed_at)
-    for status_code in (400, 429, 500, 503):
-        await client._record_credential_health(status_code, observed_at)
-    await client._record_credential_health(401, observed_at)
-    await client._record_credential_health(403, observed_at)
+    for status_code in (200, 204, 404, 400, 403, 429, 500, 503, 401):
+        await client._record_credential_health(
+            status_code, observed_at, on_probe_route=False
+        )
+    await client._record_credential_health(403, observed_at, on_probe_route=True)
 
     assert [call.args[0] for call in callback.await_args_list] == [
         RiotCredentialStatus.VALID,
@@ -123,6 +130,97 @@ async def test_only_provider_acceptance_or_rejection_changes_health() -> None:
         RiotCredentialStatus.INVALID,
         RiotCredentialStatus.INVALID,
     ]
+
+
+@pytest.mark.parametrize("probe_status", [200, 404])
+async def test_a_403_the_probe_contradicts_does_not_invalidate_the_key(
+    probe_status: int, riot_client_answering: RiotClientFactory
+) -> None:
+    """One refused route used to take a just-validated key down with it."""
+    callback = AsyncMock()
+    client, served = riot_client_answering([403, probe_status])
+    client.credential_health_callback = callback
+
+    with pytest.raises(ForbiddenError):
+        await client._make_request(_MATCH_URL)
+
+    assert served == [403, probe_status]
+    assert [call.args[0] for call in callback.await_args_list] == [
+        RiotCredentialStatus.VALID
+    ]
+
+
+@pytest.mark.parametrize("probe_status", [401, 403])
+async def test_a_403_the_probe_confirms_is_a_rejected_key(
+    probe_status: int, riot_client_answering: RiotClientFactory
+) -> None:
+    """An expired development key answers 403 everywhere, so it still stops a run."""
+    callback = AsyncMock()
+    client, served = riot_client_answering([403, probe_status])
+    client.credential_health_callback = callback
+
+    with pytest.raises(AuthenticationError) as error:
+        await client._make_request(_MATCH_URL)
+
+    assert error.value.status_code == 403
+    assert served == [403, probe_status]
+    assert [call.args[0] for call in callback.await_args_list] == [
+        RiotCredentialStatus.INVALID
+    ]
+
+
+@pytest.mark.parametrize("probe_status", [429, 500, 503])
+async def test_an_inconclusive_probe_leaves_the_key_as_it_was(
+    probe_status: int, riot_client_answering: RiotClientFactory
+) -> None:
+    """Sent once: a retry would spend the budget a 429 says is gone."""
+    callback = AsyncMock()
+    client, served = riot_client_answering([403, probe_status])
+    client.credential_health_callback = callback
+
+    with pytest.raises(ForbiddenError):
+        await client._make_request(_MATCH_URL)
+
+    assert served == [403, probe_status]
+    callback.assert_not_awaited()
+
+
+async def test_a_401_condemns_the_key_without_a_probe(
+    riot_client_answering: RiotClientFactory,
+) -> None:
+    callback = AsyncMock()
+    client, served = riot_client_answering([401])
+    client.credential_health_callback = callback
+
+    with pytest.raises(AuthenticationError):
+        await client._make_request(_MATCH_URL)
+
+    assert served == [401]
+    assert [call.args[0] for call in callback.await_args_list] == [
+        RiotCredentialStatus.INVALID
+    ]
+
+
+async def test_an_accepted_probe_answers_for_a_minute_of_refusals(
+    riot_client_answering: RiotClientFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A withdrawn route refuses every player and must not double the requests.
+
+    The answer still expires: a key that dies later in the run is found out.
+    """
+    now = 1_000.0
+    monkeypatch.setattr(client_module, "time", SimpleNamespace(monotonic=lambda: now))
+    client, served = riot_client_answering([403, 404, 403, 403, 403])
+
+    for _ in range(2):
+        with pytest.raises(ForbiddenError):
+            await client._make_request(_MATCH_URL)
+    assert served == [403, 404, 403]
+
+    now += 61
+    with pytest.raises(AuthenticationError):
+        await client._make_request(_MATCH_URL)
+    assert served == [403, 404, 403, 403, 403]
 
 
 def test_losing_the_only_key_reports_missing_rather_than_unknown() -> None:

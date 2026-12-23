@@ -23,7 +23,7 @@ import { z } from "zod";
 
 import { parseUntrustedJson } from "@/lib/core/http/untrusted-json";
 import { cn } from "@/lib/core/utils";
-import { RIOT_CREDENTIAL_HEALTH_UPDATED_EVENT } from "@/lib/core/riot/riot-credential-health-events";
+import { subscribeToRiotCredentialHealth } from "@/lib/core/riot/riot-credential-health-events";
 
 
 
@@ -56,6 +56,15 @@ const BANNER_TONES = {
   },
 } as const;
 
+const SETTINGS_LINK = (
+  <Link
+    href="/settings"
+    className="underline hover:text-white transition-colors font-bold"
+  >
+    settings
+  </Link>
+);
+
 // The admin credential banners differ only by tone, icon and copy, so they
 // are data. A status with no entry -- "valid" -- renders nothing, which is
 // what the ladder these replaced did by falling through.
@@ -73,14 +82,8 @@ const CREDENTIAL_BANNERS: Record<
     body: (
       <>
         Riot API Key is invalid or expired. Fetching new data from Riot fails
-        until it is replaced in{" "}
-        <Link
-          href="/settings"
-          className="underline hover:text-white transition-colors font-bold"
-        >
-          settings
-        </Link>
-        ; everything already stored still reads.
+        until it is replaced in {SETTINGS_LINK}; everything already stored
+        still reads.
       </>
     ),
   },
@@ -90,7 +93,8 @@ const CREDENTIAL_BANNERS: Record<
     body: (
       <>
         No active Riot API Key is configured. Fetching new data from Riot fails
-        until one is added in settings; everything already stored still reads.
+        until one is added in {SETTINGS_LINK}; everything already stored still
+        reads.
       </>
     ),
   },
@@ -189,23 +193,15 @@ export function HeaderMessages() {
     serviceStatusQueryOptions({ enabled: !!isAuthenticated }),
   );
 
-  useEffect(() => {
-    const refreshCredentialHealth = () => {
-      void queryClient.invalidateQueries({
-        queryKey: SERVICE_STATUS_QUERY_KEY,
-      });
-    };
-    window.addEventListener(
-      RIOT_CREDENTIAL_HEALTH_UPDATED_EVENT,
-      refreshCredentialHealth,
-    );
-    return () => {
-      window.removeEventListener(
-        RIOT_CREDENTIAL_HEALTH_UPDATED_EVENT,
-        refreshCredentialHealth,
-      );
-    };
-  }, [queryClient]);
+  useEffect(
+    () =>
+      subscribeToRiotCredentialHealth(() => {
+        void queryClient.invalidateQueries({
+          queryKey: SERVICE_STATUS_QUERY_KEY,
+        });
+      }),
+    [queryClient],
+  );
 
   const isAdmin = !!user?.is_admin;
   const maintenanceMessageId = `maintenance_${serviceStatus?.reason ?? "unknown"}_${serviceStatus?.health_revision ?? 0}`;
